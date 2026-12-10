@@ -48,37 +48,70 @@
     style.textContent = `
       .ra-auth-controls{display:flex;align-items:center;gap:9px;min-width:0}
       .ra-auth-user{font-size:11px;color:#59677a;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .ra-auth-btn{border:1px solid #dce5ef;background:#fff;color:#174a79;border-radius:10px;padding:9px 14px;font:700 11px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap;transition:.18s}
+      .ra-auth-btn{border:1px solid #dce5ef;background:#fff;color:#174a79;border-radius:11px;padding:10px 15px;font:700 12px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap;transition:background .18s,border-color .18s,transform .18s}
       .ra-auth-btn:hover{background:#f0f6fc;border-color:#8fb6da}
-      .ra-auth-btn.primary{background:#15598f;border-color:#15598f;color:#fff}
-      .ra-auth-btn.primary:hover{background:#104a78}
-      .ra-auth-btn:disabled{opacity:.55;cursor:wait}
-      .ra-auth-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(9,23,41,.56);backdrop-filter:blur(5px)}
+      .ra-auth-btn.primary{background:#15598f;border-color:#15598f;color:#fff;box-shadow:0 7px 18px rgba(21,89,143,.16)}
+      .ra-auth-btn.primary:hover{background:#104a78;transform:translateY(-1px)}
+      .ra-auth-btn:disabled{opacity:.55;cursor:wait;transform:none}
+      .ra-auth-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(9,23,41,.58);backdrop-filter:blur(7px);overflow-y:auto}
       .ra-auth-overlay[hidden]{display:none!important}
-      .ra-auth-overlay.ra-auth-gate{z-index:3000;background:radial-gradient(circle at 18% 12%,rgba(73,145,204,.22),transparent 34%),linear-gradient(135deg,#eaf2fa 0%,#f7faff 48%,#e7f0f8 100%);backdrop-filter:blur(10px)}
-      .ra-auth-overlay.ra-auth-gate .ra-auth-dialog{width:min(100%,460px);padding:32px;border-radius:22px;box-shadow:0 28px 90px rgba(22,55,88,.22)}
+      .ra-auth-overlay.ra-auth-gate{z-index:3000;background:radial-gradient(ellipse at 13% 8%,rgba(55,132,192,.24),transparent 31%),radial-gradient(ellipse at 88% 85%,rgba(28,88,143,.12),transparent 34%),linear-gradient(135deg,#e8f1f9 0%,#f8fbfe 48%,#e6eff8 100%);backdrop-filter:blur(10px)}
+      .ra-auth-dialog{position:relative;width:min(100%,476px);max-height:calc(100dvh - 36px);overflow-y:auto;padding:34px 36px 30px;background:linear-gradient(160deg,#fff 0%,#fff 70%,#f9fcff 100%);border:1px solid rgba(255,255,255,.96);border-radius:25px;box-shadow:0 30px 90px rgba(19,55,88,.20),0 5px 18px rgba(19,55,88,.07);color:#1c2737}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-dialog{width:min(100%,476px);padding:34px 36px 30px;border-radius:25px}
       .ra-auth-overlay.ra-auth-gate .ra-auth-close{display:none!important}
-      .ra-auth-overlay.ra-auth-gate .ra-auth-brand{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;background:#edf5fc;border-radius:7px}
-      .ra-auth-overlay.ra-auth-gate .ra-auth-brand:before{content:'R';display:inline-grid;place-items:center;width:22px;height:22px;background:#1d5d91;color:#fff;border-radius:6px;font:800 13px Manrope,sans-serif}
-      .ra-auth-overlay.ra-auth-gate .ra-auth-dialog h2{font-size:27px}
-      @media(max-width:620px){.ra-auth-overlay.ra-auth-gate{padding:16px}.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{padding:26px 20px;border-radius:18px}}
-      .ra-auth-dialog{position:relative;width:min(100%,430px);padding:27px;background:#fff;border:1px solid #e3eaf1;border-radius:20px;box-shadow:0 24px 80px rgba(6,23,43,.28);color:#1c2737}
-      .ra-auth-close{position:absolute;right:15px;top:13px;width:34px;height:34px;border:0;border-radius:9px;background:#f2f5f8;color:#526173;font-size:21px;cursor:pointer}
-      .ra-auth-brand{font:800 11px 'Manrope',sans-serif;letter-spacing:1.6px;color:#2872ad}
-      .ra-auth-dialog h2{font:800 24px 'Manrope',sans-serif;letter-spacing:-.7px;margin:10px 0 6px}
-      .ra-auth-subtitle{font-size:12px;color:#758293;line-height:1.65;margin:0 0 22px}
-      .ra-auth-field{display:grid;gap:7px;margin:14px 0}
-      .ra-auth-field label{font-size:11px;font-weight:700;color:#47576b}
-      .ra-auth-field input{width:100%;height:46px;border:1px solid #dce4ed;border-radius:10px;padding:0 13px;outline:none;font:13px 'DM Sans',sans-serif;color:#1c2737;background:#fff}
-      .ra-auth-field input:focus{border-color:#3984bd;box-shadow:0 0 0 3px rgba(57,132,189,.12)}
-      .ra-auth-submit{width:100%;height:46px;margin-top:8px}
-      .ra-auth-message{min-height:18px;margin:12px 0 0;font-size:11px;line-height:1.55;color:#52667d}
+      .ra-auth-brand{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 20px;padding:0}
+      .ra-auth-logo{display:block;width:178px;max-width:65%;height:auto;max-height:61px;object-fit:contain;object-position:left center}
+      .ra-auth-brand-label{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:8px;background:#edf5fc;color:#36739f;font:800 9px 'Manrope',sans-serif;letter-spacing:1.3px;white-space:nowrap}
+      .ra-auth-brand-label:before{content:'';width:6px;height:6px;border-radius:50%;background:#2877ad;box-shadow:0 0 0 3px rgba(40,119,173,.12)}
+      .ra-auth-dialog h2{font:800 27px 'Manrope',sans-serif;letter-spacing:-.8px;line-height:1.2;margin:0 0 8px;color:#17283b}
+      .ra-auth-subtitle{font-size:12px;color:#738295;line-height:1.7;margin:0 0 23px;max-width:390px}
+      .ra-auth-field{display:grid;gap:8px;margin:14px 0}
+      .ra-auth-field[hidden]{display:none!important}
+      .ra-auth-field label{font-size:11px;font-weight:800;color:#42546a}
+      .ra-auth-field input{display:block;box-sizing:border-box;width:100%;height:48px;border:1px solid #d9e3ee;border-radius:11px;padding:0 14px;outline:none;font:13px 'DM Sans',sans-serif;color:#1c2737;background:#f7faff;transition:border-color .18s,box-shadow .18s,background .18s}
+      .ra-auth-field input::placeholder{color:#9aa9b8}
+      .ra-auth-field input:focus{border-color:#4389bd;box-shadow:0 0 0 4px rgba(57,132,189,.11);background:#fff}
+      .ra-auth-input-wrap{position:relative;display:block}
+      .ra-auth-input-wrap input{padding-right:52px}
+      .ra-auth-eye{position:absolute;right:7px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#718197;cursor:pointer;transition:background .18s,color .18s}
+      .ra-auth-eye:hover{background:#eaf2f9;color:#185b8c}
+      .ra-auth-eye svg{width:19px;height:19px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+      .ra-auth-forgot-row{display:flex;justify-content:flex-end;margin:-4px 0 5px}
+      .ra-auth-forgot{border:0;background:none;padding:4px 0;color:#17639e;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+      .ra-auth-forgot:hover{text-decoration:underline}
+      .ra-auth-submit{width:100%;height:48px;margin-top:9px;font-size:12px}
+      .ra-auth-message{min-height:18px;margin:12px 0 0;font-size:11px;line-height:1.6;color:#52667d}
       .ra-auth-message.error{color:#b42332}
-      .ra-auth-toggle{display:block;margin:18px auto 0;border:0;background:none;color:#17639e;font-size:11px;font-weight:700;cursor:pointer}
-      .ra-auth-note{padding:11px 12px;margin-top:16px;background:#f4f8fc;border-radius:10px;color:#657589;font-size:10px;line-height:1.6}
-      @media(max-width:620px){.ra-auth-user{display:none}.ra-auth-btn{padding:8px 10px;font-size:10px}.ra-auth-dialog{padding:23px 19px;border-radius:16px}}
+      .ra-auth-toggle{display:block;margin:18px auto 0;border:0;background:none;color:#17639e;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
+      .ra-auth-toggle:hover{text-decoration:underline}
+      .ra-auth-note{display:flex;align-items:flex-start;gap:9px;padding:12px 13px;margin-top:19px;background:#f1f6fa;border:1px solid #e8eff5;border-radius:11px;color:#687a8d;font-size:10px;line-height:1.65}
+      .ra-auth-note:before{content:'✓';flex:0 0 18px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#e0f2eb;color:#218264;font-size:11px;font-weight:900}
+      .ra-auth-required .app-shell{display:none!important}
+      @media(max-width:620px){.ra-auth-user{display:none}.ra-auth-btn{padding:9px 11px;font-size:10px}.ra-auth-overlay,.ra-auth-overlay.ra-auth-gate{padding:14px}.ra-auth-dialog,.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{width:min(100%,440px);max-height:calc(100dvh - 28px);padding:27px 22px 23px;border-radius:20px}.ra-auth-logo{width:156px;max-height:54px}.ra-auth-brand{margin-bottom:18px}.ra-auth-dialog h2{font-size:24px}.ra-auth-subtitle{font-size:11px;margin-bottom:19px}}
+      @media(max-width:370px){.ra-auth-dialog,.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{padding:23px 17px 20px}.ra-auth-brand-label{font-size:8px;letter-spacing:.8px;padding:6px 8px}.ra-auth-logo{width:138px}}
     `;
     document.head.appendChild(style);
+  }
+
+  function eyeSvg(visible) {
+    return visible
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/><path d="m4 4 16 16"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+  }
+
+  function bindPasswordToggle(buttonId, inputId) {
+    const button = $('#' + buttonId);
+    const input = $('#' + inputId);
+    if (!button || !input || button.dataset.bound === '1') return;
+    button.dataset.bound = '1';
+    button.innerHTML = eyeSvg(false);
+    button.addEventListener('click', () => {
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.innerHTML = eyeSvg(visible);
+      button.setAttribute('aria-label', visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      button.setAttribute('title', visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+    });
   }
 
   function buildUI() {
@@ -106,21 +139,46 @@
       overlay.innerHTML = `
         <section class="ra-auth-dialog" role="dialog" aria-modal="true" aria-labelledby="raAuthTitle">
           <button class="ra-auth-close" type="button" id="raAuthClose" aria-label="Tutup">×</button>
-          <div class="ra-auth-brand">RUANGASN · AKUN PENGGUNA</div>
+          <div class="ra-auth-brand">
+            <img class="ra-auth-logo" src="assets/logo-ruangasn.webp" alt="Logo RuangASN">
+            <span class="ra-auth-brand-label">AKUN PENGGUNA</span>
+          </div>
           <h2 id="raAuthTitle">Selamat datang kembali</h2>
-          <p class="ra-auth-subtitle" id="raAuthSubtitle">Masuk untuk menyimpan riwayat tryout dan progres belajar di akunmu.</p>
+          <p class="ra-auth-subtitle" id="raAuthSubtitle">Masuk untuk membuka materi, latihan, tryout, serta menyimpan riwayat belajarmu.</p>
           <form id="raAuthForm" autocomplete="on">
-            <div class="ra-auth-field"><label for="raAuthEmail">Email</label><input id="raAuthEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
-            <div class="ra-auth-field"><label for="raAuthPassword">Kata sandi</label><input id="raAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Minimal 6 karakter" required></div>
+            <div class="ra-auth-field" id="raAuthEmailField">
+              <label for="raAuthEmail">Email</label>
+              <input id="raAuthEmail" type="email" autocomplete="email" placeholder="nama@email.com" required>
+            </div>
+            <div class="ra-auth-field" id="raAuthPasswordField">
+              <label for="raAuthPassword">Kata sandi</label>
+              <div class="ra-auth-input-wrap">
+                <input id="raAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Masukkan kata sandi" required>
+                <button class="ra-auth-eye" type="button" id="raAuthTogglePassword" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi"></button>
+              </div>
+            </div>
+            <div class="ra-auth-field" id="raAuthConfirmPasswordField" hidden>
+              <label for="raAuthConfirmPassword">Ulangi kata sandi baru</label>
+              <div class="ra-auth-input-wrap">
+                <input id="raAuthConfirmPassword" type="password" autocomplete="new-password" minlength="6" placeholder="Ulangi kata sandi baru">
+                <button class="ra-auth-eye" type="button" id="raAuthToggleConfirmPassword" aria-label="Tampilkan kata sandi" title="Tampilkan kata sandi"></button>
+              </div>
+            </div>
+            <div class="ra-auth-forgot-row" id="raAuthForgotRow">
+              <button class="ra-auth-forgot" type="button" id="raAuthForgot">Lupa kata sandi?</button>
+            </div>
             <button class="ra-auth-btn primary ra-auth-submit" id="raAuthSubmit" type="submit">Masuk ke akun</button>
           </form>
           <p class="ra-auth-message" id="raAuthMessage" role="status" aria-live="polite"></p>
           <button class="ra-auth-toggle" type="button" id="raAuthToggle">Belum punya akun? Daftar sekarang</button>
-          <div class="ra-auth-note">Login atau buat akun gratis untuk membuka seluruh fitur RuangASN. Riwayat tryout dan progres belajarmu akan disinkronkan ke akun.</div>
+          <div class="ra-auth-note" id="raAuthNote">Masuk atau buat akun gratis untuk membuka seluruh fitur RuangASN. Riwayat tryout dan progres belajar akan disinkronkan ke akunmu.</div>
         </section>
       `;
       document.body.appendChild(overlay);
     }
+
+    bindPasswordToggle('raAuthTogglePassword', 'raAuthPassword');
+    bindPasswordToggle('raAuthToggleConfirmPassword', 'raAuthConfirmPassword');
 
     $('#raAuthOpen')?.addEventListener('click', () => {
       if (currentUser) {
@@ -138,8 +196,15 @@
       if (event.key === 'Escape' && !document.body.classList.contains('ra-auth-required')) closeModal();
     });
     $('#raAuthToggle')?.addEventListener('click', () => {
-      authMode = authMode === 'login' ? 'register' : 'login';
+      if (authMode === 'forgot') authMode = 'login';
+      else if (authMode === 'login') authMode = 'register';
+      else authMode = 'login';
       updateModalMode();
+    });
+    $('#raAuthForgot')?.addEventListener('click', () => {
+      authMode = 'forgot';
+      updateModalMode();
+      $('#raAuthEmail')?.focus();
     });
     $('#raAuthForm')?.addEventListener('submit', submitAuthForm);
   }
@@ -198,19 +263,51 @@
 
   function updateModalMode() {
     const register = authMode === 'register';
+    const forgot = authMode === 'forgot';
+    const recovery = authMode === 'recovery';
     const title = $('#raAuthTitle');
     const subtitle = $('#raAuthSubtitle');
     const submit = $('#raAuthSubmit');
     const toggle = $('#raAuthToggle');
+    const emailField = $('#raAuthEmailField');
+    const passwordField = $('#raAuthPasswordField');
+    const confirmField = $('#raAuthConfirmPasswordField');
+    const email = $('#raAuthEmail');
     const password = $('#raAuthPassword');
+    const confirm = $('#raAuthConfirmPassword');
+    const forgotRow = $('#raAuthForgotRow');
+    const note = $('#raAuthNote');
     if (!title || !subtitle || !submit || !toggle || !password) return;
-    title.textContent = register ? 'Buat akun RuangASN' : 'Selamat datang kembali';
-    subtitle.textContent = register
-      ? 'Daftar menggunakan email agar progres belajarmu tersimpan dan dapat dibuka dari perangkat lain.'
-      : 'Masuk untuk menyimpan riwayat tryout dan progres belajar di akunmu.';
-    submit.textContent = register ? 'Daftar akun' : 'Masuk ke akun';
-    toggle.textContent = register ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar sekarang';
-    password.autocomplete = register ? 'new-password' : 'current-password';
+
+    title.textContent = recovery ? 'Buat kata sandi baru'
+      : forgot ? 'Pulihkan akses akun'
+      : register ? 'Buat akun RuangASN' : 'Selamat datang kembali';
+    subtitle.textContent = recovery
+      ? 'Buat kata sandi baru untuk melanjutkan menggunakan akun RuangASN.'
+      : forgot ? 'Masukkan email yang terdaftar. Kami akan mengirim tautan untuk mengatur ulang kata sandi.'
+      : register ? 'Daftar menggunakan email agar progres belajar tersimpan dan dapat dibuka dari perangkat lain.'
+      : 'Masuk untuk membuka materi, latihan, tryout, serta menyimpan riwayat belajarmu.';
+    submit.textContent = recovery ? 'Simpan kata sandi baru'
+      : forgot ? 'Kirim tautan pemulihan'
+      : register ? 'Daftar akun' : 'Masuk ke akun';
+
+    if (emailField) emailField.hidden = recovery;
+    if (email) email.required = !recovery;
+    if (passwordField) passwordField.hidden = forgot;
+    password.required = !forgot;
+    password.autocomplete = register || recovery ? 'new-password' : 'current-password';
+    if (confirmField) confirmField.hidden = !recovery;
+    if (confirm) confirm.required = recovery;
+    if (forgotRow) forgotRow.hidden = authMode !== 'login';
+    toggle.hidden = recovery;
+    toggle.textContent = forgot ? 'Kembali ke masuk'
+      : register ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar sekarang';
+    if (note) {
+      note.textContent = recovery
+        ? 'Gunakan kata sandi yang kuat dan jangan membagikannya kepada siapa pun.'
+        : forgot ? 'Tautan pemulihan hanya dapat digunakan oleh pemilik alamat email yang terdaftar.'
+        : 'Akun gratis RuangASN menyimpan riwayat tryout dan progres belajarmu agar bisa diakses dari perangkat lain.';
+    }
     const message = $('#raAuthMessage');
     if (message) { message.textContent = ''; message.classList.remove('error'); }
   }
@@ -228,6 +325,7 @@
     if (/email not confirmed/i.test(message)) return 'Email belum diverifikasi. Periksa kotak masuk emailmu.';
     if (/already registered|user already exists/i.test(message)) return 'Email ini sudah terdaftar. Silakan masuk.';
     if (/password should be at least|password must be/i.test(message)) return 'Kata sandi minimal 6 karakter.';
+    if (/same password|different from the old password/i.test(message)) return 'Gunakan kata sandi yang berbeda dari kata sandi sebelumnya.';
     if (/email rate limit|rate limit/i.test(message)) return 'Terlalu banyak percobaan. Coba kembali beberapa saat lagi.';
     return message;
   }
@@ -238,15 +336,50 @@
       setMessage('Layanan akun belum siap. Muat ulang halaman atau hubungi pengelola.', true);
       return;
     }
+
     const email = String($('#raAuthEmail')?.value || '').trim().toLowerCase();
     const password = String($('#raAuthPassword')?.value || '');
+    const confirmPassword = String($('#raAuthConfirmPassword')?.value || '');
     const submit = $('#raAuthSubmit');
+    const modeAtSubmit = authMode;
     submit.disabled = true;
-    submit.textContent = authMode === 'register' ? 'Membuat akun…' : 'Memeriksa akun…';
+    submit.textContent = modeAtSubmit === 'register' ? 'Membuat akun…'
+      : modeAtSubmit === 'forgot' ? 'Mengirim tautan…'
+      : modeAtSubmit === 'recovery' ? 'Menyimpan kata sandi…' : 'Memeriksa akun…';
     setMessage('');
 
     try {
-      if (authMode === 'register') {
+      if (modeAtSubmit === 'forgot') {
+        if (!email) throw new Error('Masukkan alamat email yang terdaftar.');
+        const redirectTo = `${window.location.origin}${window.location.pathname}`;
+        const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        setMessage('Jika email terdaftar, tautan pemulihan telah dikirim. Periksa kotak masuk dan folder spam.');
+        return;
+      }
+
+      if (modeAtSubmit === 'recovery') {
+        if (password.length < 6) throw new Error('Kata sandi minimal 6 karakter.');
+        if (password !== confirmPassword) throw new Error('Konfirmasi kata sandi belum sama.');
+        const { data, error } = await client.auth.updateUser({ password });
+        if (error) throw error;
+        currentUser = data?.user || currentUser;
+        if (currentUser) {
+          try { await hydrateUserProgress(currentUser); }
+          catch (syncError) {
+            readyToSync = false;
+            console.error('[RuangASN recovery sync]', syncError);
+          }
+          updateAccountUI();
+        }
+        authMode = 'login';
+        setAccessRequired(false);
+        closeModal();
+        notify('Kata sandi berhasil diperbarui. Kamu dapat melanjutkan belajar.');
+        return;
+      }
+
+      if (modeAtSubmit === 'register') {
         const { data, error } = await client.auth.signUp({
           email,
           password,
@@ -290,7 +423,11 @@
       setMessage(friendlyError(error), true);
     } finally {
       submit.disabled = false;
-      submit.textContent = authMode === 'register' ? 'Daftar akun' : 'Masuk ke akun';
+      if (submit.isConnected) {
+        submit.textContent = modeAtSubmit === 'register' ? 'Daftar akun'
+          : modeAtSubmit === 'forgot' ? 'Kirim tautan pemulihan'
+          : modeAtSubmit === 'recovery' ? 'Simpan kata sandi baru' : 'Masuk ke akun';
+      }
     }
   }
 
@@ -489,10 +626,36 @@
       return;
     }
 
+    const hashParams = new URLSearchParams(String(window.location.hash || '').replace(/^#/, ''));
+    const searchParams = new URLSearchParams(window.location.search || '');
+    const recoveryFromUrl = hashParams.get('type') === 'recovery' || searchParams.get('type') === 'recovery';
+    if (recoveryFromUrl) authMode = 'recovery';
+
     client = window.supabase.createClient(config.url, config.anonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     installStorageWatcher();
+
+    client.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        currentUser = session?.user || currentUser;
+        authMode = 'recovery';
+        setAccessRequired(true, 'Tautan pemulihan diterima. Silakan buat kata sandi baru.');
+        openModal();
+        updateModalMode();
+        setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
+        return;
+      }
+      if (session?.user) {
+        currentUser = session.user;
+        updateAccountUI();
+      } else if (!session) {
+        currentUser = null;
+        readyToSync = false;
+        updateAccountUI();
+        setAccessRequired(true, 'Sesi akun berakhir. Masuk kembali untuk melanjutkan belajar.');
+      }
+    });
 
     const { data, error } = await client.auth.getSession();
     if (error) {
@@ -504,15 +667,21 @@
 
     if (data?.session?.user) {
       currentUser = data.session.user;
-      try {
-        await hydrateUserProgress(currentUser);
-      } catch (syncError) {
-        readyToSync = false;
-        console.error('[RuangASN restore]', syncError);
-        notify('Login berhasil, tetapi riwayat cloud gagal dimuat. Fitur tetap dapat digunakan; sinkronisasi perlu diperiksa.', true);
+      if (authMode === 'recovery' || recoveryFromUrl) {
+        authMode = 'recovery';
+        openModal();
+        setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
+      } else {
+        try {
+          await hydrateUserProgress(currentUser);
+        } catch (syncError) {
+          readyToSync = false;
+          console.error('[RuangASN restore]', syncError);
+          notify('Login berhasil, tetapi riwayat cloud gagal dimuat. Fitur tetap dapat digunakan; sinkronisasi perlu diperiksa.', true);
+        }
+        updateAccountUI();
+        setAccessRequired(false);
       }
-      updateAccountUI();
-      setAccessRequired(false);
     } else {
       currentUser = null;
       readyToSync = false;
@@ -520,18 +689,6 @@
       openModal();
       setMessage('Masuk atau buat akun gratis untuk membuka seluruh halaman dan fitur RuangASN.');
     }
-
-    client.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        currentUser = session.user;
-        updateAccountUI();
-      } else if (!session) {
-        currentUser = null;
-        readyToSync = false;
-        updateAccountUI();
-        setAccessRequired(true, 'Sesi akun berakhir. Masuk kembali untuk melanjutkan belajar.');
-      }
-    });
     updateAccountUI();
   }
 
