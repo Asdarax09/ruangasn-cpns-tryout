@@ -888,11 +888,21 @@
       .ra-cert-modal{width:min(1120px,100%);max-height:calc(100dvh - 36px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:#eef2f6;box-shadow:0 24px 80px rgba(0,0,0,.28)}
       .ra-cert-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 17px;background:#fff;border-bottom:1px solid #e1e7ed}
       .ra-cert-toolbar-title{display:grid;gap:3px;color:#182b43}.ra-cert-toolbar-title strong{font:800 14px Manrope,'DM Sans',sans-serif}.ra-cert-toolbar-title span{font-size:10px;color:#78879a}
+      .ra-cert-name-control{display:grid;gap:5px;min-width:190px;max-width:245px;flex:1;color:#52657b;font:700 10px 'DM Sans',sans-serif}
+      .ra-cert-name-control input{width:100%;height:37px;box-sizing:border-box;border:1px solid #d8e1ea;border-radius:9px;padding:0 10px;background:#fff;color:#1d3149;font:600 12px 'DM Sans',sans-serif;outline:none}
+      .ra-cert-name-control input:focus{border-color:#4389bb;box-shadow:0 0 0 3px rgba(67,137,187,.13)}
       .ra-cert-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
       .ra-cert-tool-btn{min-height:37px;padding:0 12px;border:1px solid #d8e1ea;border-radius:9px;background:#fff;color:#40536a;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+      .ra-cert-tool-btn.save-name{background:#edf8f3;border-color:#c5e8d8;color:#187452}
       .ra-cert-tool-btn.active{background:#eaf4fc;border-color:#8cbce0;color:#145c91}.ra-cert-tool-btn.print{background:#174c78;border-color:#174c78;color:#fff}.ra-cert-tool-btn.close{width:38px;padding:0;font-size:23px;line-height:1}
       .ra-cert-stage{min-height:0;overflow:auto;padding:24px;display:flex;align-items:flex-start;justify-content:center;background:#e8edf2}
-      .ra-certificate-sheet{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;background:#fff;border:7px double #174c78;box-shadow:0 8px 30px rgba(21,42,65,.14);padding:clamp(22px,4vw,52px);text-align:center;color:#18304b;font-family:Georgia,serif}
+      .ra-certificate-sheet{position:relative;isolation:isolate;overflow:hidden;flex:0 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;background:#fff;border:7px double #174c78;box-shadow:0 8px 30px rgba(21,42,65,.14);padding:clamp(22px,4vw,52px);text-align:center;color:#18304b;font-family:Georgia,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+      .ra-cert-batik{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.19;pointer-events:none}
+      .ra-cert-wash{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.18) 0%,rgba(231,241,253,.34) 48%,rgba(255,255,255,.22) 100%)}
+      .ra-cert-content{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+      .ra-cert-logo{display:block;width:clamp(112px,15vw,168px);height:52px;object-fit:contain;object-position:center;margin:0 auto 5px}
+      .ra-cert-issued-label{font:800 9px Arial,sans-serif;letter-spacing:.19em;color:#607993;margin:11px 0 6px}
+      .ra-cert-participant-name{display:inline-block;max-width:92%;min-width:min(340px,75%);margin:0 0 9px;padding:0 12px 7px;border-bottom:1px solid rgba(166,132,66,.62);color:#173d61;font:700 clamp(20px,2.6vw,29px)/1.18 Georgia,serif;overflow-wrap:anywhere}
       .ra-certificate-sheet.is-landscape{width:min(920px,calc(100vw - 90px));aspect-ratio:297/210}
       .ra-certificate-sheet.is-portrait{width:min(620px,calc(100vw - 58px));aspect-ratio:210/297;padding:clamp(24px,4vw,48px)}
       .ra-cert-brand{font:800 12px Arial,sans-serif;letter-spacing:4px;color:#2677ad;margin-bottom:13px}
@@ -906,7 +916,10 @@
       .ra-cert-breakdown{display:flex;justify-content:center;gap:22px;flex-wrap:wrap;margin:18px 0;font:700 12px Arial,sans-serif;color:#304963}
       .ra-cert-date{font:11px Arial,sans-serif;color:#75869a;margin:5px 0 8px}
       .ra-cert-disclaimer{max-width:760px;font:10px/1.5 Arial,sans-serif;color:#91a0af;margin:0}
-      .ra-certificate-sheet.is-portrait .ra-cert-brand{font-size:11px;letter-spacing:3.5px;margin-bottom:21px}
+      .ra-certificate-sheet.is-portrait .ra-cert-logo{width:142px;height:46px;margin-bottom:3px}
+      .ra-certificate-sheet.is-portrait .ra-cert-brand{font-size:10px;letter-spacing:3px;margin-bottom:12px}
+      .ra-certificate-sheet.is-portrait .ra-cert-issued-label{margin:13px 0 6px;font-size:8px}
+      .ra-certificate-sheet.is-portrait .ra-cert-participant-name{font-size:23px;margin-bottom:8px;min-width:min(280px,78%)}
       .ra-certificate-sheet.is-portrait .ra-cert-title{font-size:clamp(24px,4vw,34px);max-width:100%;margin-bottom:12px}
       .ra-certificate-sheet.is-portrait .ra-cert-subtitle{font-size:10px}
       .ra-certificate-sheet.is-portrait .ra-cert-divider{margin:27px 0}
@@ -917,7 +930,7 @@
       .ra-certificate-sheet.is-portrait .ra-cert-date{margin-top:17px}
       @media(max-width:1150px){.ra-result-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ra-total-card{grid-column:1/-1;min-height:0}.ra-subject-card{min-height:315px}}
       @media(max-width:700px){.ra-result-grid{grid-template-columns:1fr}.ra-total-card{grid-column:auto;padding:22px 17px}.ra-subject-card{min-height:0}.ra-result-actions{width:100%;justify-content:flex-start}.ra-result-btn{font-size:10px;min-height:39px;padding:0 10px}.ra-total-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ra-analysis-rows{grid-template-columns:1fr}.ra-analysis-card{padding:17px 14px}.ra-subject-name{min-height:0;margin-bottom:14px}
-        #raCertificatePrint.ra-cert-overlay{padding:0}.ra-cert-modal{height:100dvh;max-height:100dvh;border-radius:0}.ra-cert-toolbar{align-items:flex-start;padding:11px 12px}.ra-cert-toolbar-actions{justify-content:flex-start;width:100%}.ra-cert-tool-btn{min-height:35px;padding:0 9px;font-size:10px}.ra-cert-tool-btn.close{margin-left:auto;width:35px}.ra-cert-stage{padding:14px}.ra-certificate-sheet.is-landscape{width:min(760px,calc(100vw - 28px))}.ra-certificate-sheet.is-portrait{width:min(500px,calc(100vw - 28px))}.ra-cert-brand{font-size:9px;letter-spacing:2px}.ra-cert-title{font-size:clamp(18px,5vw,27px)}.ra-cert-subtitle{font-size:9px}.ra-cert-divider{margin:10px 0}.ra-cert-message{font-size:11px}.ra-cert-score{font-size:42px}.ra-cert-status{font-size:9px}.ra-cert-breakdown{gap:9px;font-size:9px;margin:12px 0}.ra-cert-date,.ra-cert-disclaimer{font-size:8px}}
+        #raCertificatePrint.ra-cert-overlay{padding:0}.ra-cert-modal{height:100dvh;max-height:100dvh;border-radius:0}.ra-cert-toolbar{align-items:flex-start;padding:11px 12px}.ra-cert-name-control{width:100%;max-width:none;flex-basis:100%}.ra-cert-toolbar-actions{justify-content:flex-start;width:100%}.ra-cert-tool-btn{min-height:35px;padding:0 9px;font-size:10px}.ra-cert-tool-btn.close{margin-left:auto;width:35px}.ra-cert-stage{padding:14px}.ra-certificate-sheet.is-landscape{width:min(760px,calc(100vw - 28px))}.ra-certificate-sheet.is-portrait{width:min(500px,calc(100vw - 28px))}.ra-cert-logo{width:122px;height:42px}.ra-cert-brand{font-size:9px;letter-spacing:2px}.ra-cert-title{font-size:clamp(18px,5vw,27px)}.ra-cert-subtitle{font-size:9px}.ra-cert-divider{margin:10px 0}.ra-cert-issued-label{font-size:8px;margin:9px 0 5px}.ra-cert-participant-name{font-size:clamp(17px,4.2vw,23px);min-width:min(220px,75%);margin-bottom:7px}.ra-cert-message{font-size:11px}.ra-cert-score{font-size:42px}.ra-cert-status{font-size:9px}.ra-cert-breakdown{gap:9px;font-size:9px;margin:12px 0}.ra-cert-date,.ra-cert-disclaimer{font-size:8px}}
       @media print{
         html,body{width:100%!important;height:100%!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}
         body.ra-print-certificate *{visibility:hidden!important}
@@ -939,6 +952,15 @@
         body.ra-print-certificate .ra-cert-breakdown{gap:12mm!important;margin:7mm 0!important;font-size:10pt!important}
         body.ra-print-certificate .ra-cert-date{font-size:9pt!important;margin:3mm 0!important}
         body.ra-print-certificate .ra-cert-disclaimer{font-size:8pt!important;max-width:100%!important}
+        body.ra-print-certificate .ra-cert-batik{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;opacity:.19!important}
+        body.ra-print-certificate .ra-cert-wash{position:absolute!important;inset:0!important;background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(231,241,253,.34),rgba(255,255,255,.22))!important}
+        body.ra-print-certificate .ra-cert-content{position:relative!important;z-index:2!important;width:100%!important}
+        body.ra-print-certificate .ra-cert-logo{width:42mm!important;height:14mm!important;object-fit:contain!important;margin:0 auto 1mm!important}
+        body.ra-print-certificate .ra-cert-issued-label{font-size:8pt!important;margin:3mm 0 1.5mm!important}
+        body.ra-print-certificate .ra-cert-participant-name{font-size:21pt!important;line-height:1.15!important;min-width:70%!important;max-width:92%!important;margin:0 0 2mm!important;padding:0 4mm 1.5mm!important}
+        body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-logo{width:39mm!important;height:13mm!important}
+        body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-issued-label{margin:3mm 0 1.5mm!important}
+        body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-participant-name{font-size:18pt!important;margin-bottom:1.5mm!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-title{font-size:24pt!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-divider{margin:10mm 0!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-score{font-size:53pt!important;margin:9mm 0!important}
@@ -969,9 +991,49 @@
     document.getElementById('raCertificatePrint')?.remove();
   }
 
+  const CERTIFICATE_NAME_KEY = 'ruangasn_certificate_name_v1';
+
+  function getCertificateParticipantName() {
+    const accountName = window.RUANGASN_AUTH?.getFullName?.();
+    const localName = localStorage.getItem(CERTIFICATE_NAME_KEY);
+    return String(accountName || localName || '').trim().replace(/\s+/g, ' ');
+  }
+
+  async function saveCertificateParticipantName(name, quiet = false) {
+    const cleanName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (!cleanName) {
+      showToast('Isi nama lengkap peserta terlebih dahulu.');
+      return false;
+    }
+    localStorage.setItem(CERTIFICATE_NAME_KEY, cleanName);
+    try {
+      if (window.RUANGASN_AUTH?.saveFullName) {
+        const result = await window.RUANGASN_AUTH.saveFullName(cleanName);
+        if (!quiet) showToast(result?.savedToAccount ? 'Nama sertifikat tersimpan di akun RuangASN.' : 'Nama sertifikat tersimpan di perangkat ini.');
+      } else if (!quiet) {
+        showToast('Nama sertifikat tersimpan di perangkat ini.');
+      }
+      return true;
+    } catch (error) {
+      console.warn('[RuangASN certificate name]', error);
+      if (!quiet) showToast('Nama disimpan di perangkat, tetapi belum tersimpan ke akun. Periksa koneksi.');
+      return false;
+    }
+  }
+
   function printResultCertificate() {
     const overlay = document.getElementById('raCertificatePrint');
     if (!overlay) return;
+    const nameInput = overlay.querySelector('#raCertificateParticipantName');
+    const participantName = String(nameInput?.value || '').trim().replace(/\s+/g, ' ');
+    if (!participantName) {
+      showToast('Masukkan nama peserta sebelum mencetak sertifikat.');
+      nameInput?.focus();
+      return;
+    }
+    // Simpan lokal seketika dan sinkronkan metadata akun tanpa menghambat dialog cetak.
+    localStorage.setItem(CERTIFICATE_NAME_KEY, participantName);
+    saveCertificateParticipantName(participantName, true);
     const orientation = overlay.dataset.orientation === 'portrait' ? 'portrait' : 'landscape';
     let pageRule = document.getElementById('raCertificatePageRule');
     if (!pageRule) {
@@ -1003,7 +1065,12 @@
             <strong>Pratinjau sertifikat</strong>
             <span>Pilih orientasi kertas A4 sebelum mencetak atau menyimpan PDF.</span>
           </div>
+          <label class="ra-cert-name-control" for="raCertificateParticipantName">
+            <span>Nama peserta pada sertifikat</span>
+            <input id="raCertificateParticipantName" type="text" maxlength="100" autocomplete="name" placeholder="Masukkan nama lengkap" value="${escapeHtml(getCertificateParticipantName())}">
+          </label>
           <div class="ra-cert-toolbar-actions">
+            <button type="button" class="ra-cert-tool-btn save-name" data-cert-action="save-name">Simpan nama</button>
             <button type="button" class="ra-cert-tool-btn" data-cert-orientation="portrait" aria-pressed="false">A4 Portrait</button>
             <button type="button" class="ra-cert-tool-btn active" data-cert-orientation="landscape" aria-pressed="true">A4 Landscape</button>
             <button type="button" class="ra-cert-tool-btn print" data-cert-action="print">Cetak / Simpan PDF</button>
@@ -1012,11 +1079,17 @@
         </header>
         <div class="ra-cert-stage">
           <article class="ra-certificate-sheet is-landscape">
-            <div class="ra-cert-brand">RUANGASN · TRYOUT SKD</div>
-            <h1 class="ra-cert-title">SERTIFIKAT HASIL SIMULASI</h1>
-            <div class="ra-cert-subtitle">TES SELEKSI KOMPETENSI DASAR CPNS</div>
-            <div class="ra-cert-divider"></div>
-            <p class="ra-cert-message">Telah menyelesaikan simulasi CAT SKD CPNS dengan hasil</p>
+            <img class="ra-cert-batik" src="assets/batik-korpri-certificate.webp" alt="" aria-hidden="true">
+            <div class="ra-cert-wash" aria-hidden="true"></div>
+            <div class="ra-cert-content">
+              <img class="ra-cert-logo" src="assets/logo-ruangasn.webp" alt="Logo RuangASN">
+              <div class="ra-cert-brand">TRYOUT SKD · CPNS 2026</div>
+              <h1 class="ra-cert-title">SERTIFIKAT HASIL SIMULASI</h1>
+              <div class="ra-cert-subtitle">TES SELEKSI KOMPETENSI DASAR CPNS</div>
+              <div class="ra-cert-divider"></div>
+              <div class="ra-cert-issued-label">DIBERIKAN KEPADA</div>
+              <h2 class="ra-cert-participant-name" id="raCertParticipantName">${escapeHtml(getCertificateParticipantName() || 'NAMA PESERTA')}</h2>
+              <p class="ra-cert-message">Telah menyelesaikan simulasi CAT SKD CPNS dengan hasil</p>
             <div class="ra-cert-score">${result.total}<small> / 550</small></div>
             <div class="ra-cert-status" style="color:${pass ? '#18835e' : '#b65a4f'}">${pass ? 'MEMENUHI SELURUH AMBANG BATAS SIMULASI' : 'BELUM MEMENUHI SELURUH AMBANG BATAS'}</div>
             <div class="ra-cert-breakdown">
@@ -1024,13 +1097,23 @@
               <span>TIU ${result.details.TIU.score}/175</span>
               <span>TKP ${result.details.TKP.score}/225</span>
             </div>
-            <p class="ra-cert-date">RuangASN · ${formatDate(result.date)}</p>
-            <p class="ra-cert-disclaimer">Sertifikat penyelesaian simulasi latihan, bukan sertifikat kelulusan atau dokumen resmi BKN.</p>
+              <p class="ra-cert-date">RuangASN · ${formatDate(result.date)}</p>
+              <p class="ra-cert-disclaimer">Sertifikat penyelesaian simulasi latihan, bukan sertifikat kelulusan atau dokumen resmi BKN.</p>
+            </div>
           </article>
         </div>
       </div>`;
 
     document.body.appendChild(node);
+    const participantInput = node.querySelector('#raCertificateParticipantName');
+    const participantPreview = node.querySelector('#raCertParticipantName');
+    participantInput?.addEventListener('input', () => {
+      if (participantPreview) participantPreview.textContent = participantInput.value.trim() || 'NAMA PESERTA';
+    });
+    participantInput?.addEventListener('change', () => {
+      const name = participantInput.value.trim();
+      if (name) saveCertificateParticipantName(name, true);
+    });
     node.addEventListener('click', event => {
       if (event.target === node) closeResultCertificate();
     });
@@ -1284,6 +1367,12 @@
     const certificateAction = event.target.closest('[data-cert-action]');
     if (!certificateAction) return;
     if (certificateAction.dataset.certAction === 'close') closeResultCertificate();
+    if (certificateAction.dataset.certAction === 'save-name') {
+      const name = document.getElementById('raCertificateParticipantName')?.value || '';
+      saveCertificateParticipantName(name, false);
+      const preview = document.getElementById('raCertParticipantName');
+      if (preview) preview.textContent = String(name).trim() || 'NAMA PESERTA';
+    }
     if (certificateAction.dataset.certAction === 'print') printResultCertificate();
   });
 

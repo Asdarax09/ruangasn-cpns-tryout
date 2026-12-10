@@ -7,6 +7,7 @@
 
   const STORE_KEY = 'ruangasn_cpns_2026_v1';
   const OWNER_KEY = 'ruangasn_user_owner_v1';
+  const CERTIFICATE_NAME_KEY = 'ruangasn_certificate_name_v1';
   const TABLE = 'ruangasn_user_progress';
   const config = window.RUANGASN_SUPABASE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey &&
@@ -61,6 +62,7 @@
       .ra-auth-dialog h2{font:800 24px 'Manrope',sans-serif;letter-spacing:-.7px;margin:10px 0 6px}
       .ra-auth-subtitle{font-size:12px;color:#758293;line-height:1.65;margin:0 0 22px}
       .ra-auth-field{display:grid;gap:7px;margin:14px 0}
+      .ra-auth-field[hidden]{display:none!important}
       .ra-auth-field label{font-size:11px;font-weight:700;color:#47576b}
       .ra-auth-field input{width:100%;height:46px;border:1px solid #dce4ed;border-radius:10px;padding:0 13px;outline:none;font:13px 'DM Sans',sans-serif;color:#1c2737;background:#fff}
       .ra-auth-field input:focus{border-color:#3984bd;box-shadow:0 0 0 3px rgba(57,132,189,.12)}
@@ -103,6 +105,7 @@
           <h2 id="raAuthTitle">Selamat datang kembali</h2>
           <p class="ra-auth-subtitle" id="raAuthSubtitle">Masuk untuk menyimpan riwayat tryout dan progres belajar di akunmu.</p>
           <form id="raAuthForm" autocomplete="on">
+            <div class="ra-auth-field" id="raAuthNameField" hidden><label for="raAuthFullName">Nama lengkap</label><input id="raAuthFullName" type="text" maxlength="100" autocomplete="name" placeholder="Nama sesuai identitas"></div>
             <div class="ra-auth-field"><label for="raAuthEmail">Email</label><input id="raAuthEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
             <div class="ra-auth-field"><label for="raAuthPassword">Kata sandi</label><input id="raAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Minimal 6 karakter" required></div>
             <button class="ra-auth-btn primary ra-auth-submit" id="raAuthSubmit" type="submit">Masuk ke akun</button>
@@ -167,7 +170,11 @@
     const submit = $('#raAuthSubmit');
     const toggle = $('#raAuthToggle');
     const password = $('#raAuthPassword');
+    const nameField = $('#raAuthNameField');
+    const fullName = $('#raAuthFullName');
     if (!title || !subtitle || !submit || !toggle || !password) return;
+    if (nameField) nameField.hidden = !register;
+    if (fullName) fullName.required = register;
     title.textContent = register ? 'Buat akun RuangASN' : 'Selamat datang kembali';
     subtitle.textContent = register
       ? 'Daftar menggunakan email agar progres belajarmu tersimpan dan dapat dibuka dari perangkat lain.'
@@ -204,6 +211,12 @@
     }
     const email = String($('#raAuthEmail')?.value || '').trim().toLowerCase();
     const password = String($('#raAuthPassword')?.value || '');
+    const fullName = String($('#raAuthFullName')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (authMode === 'register' && fullName.length < 2) {
+      setMessage('Masukkan nama lengkap minimal 2 karakter.', true);
+      $('#raAuthFullName')?.focus();
+      return;
+    }
     const submit = $('#raAuthSubmit');
     submit.disabled = true;
     submit.textContent = authMode === 'register' ? 'Membuat akun…' : 'Memeriksa akun…';
@@ -214,11 +227,16 @@
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+          options: {
+            data: { full_name: fullName },
+            emailRedirectTo: `${window.location.origin}${window.location.pathname}`
+          }
         });
         if (error) throw error;
+        localStorage.setItem(CERTIFICATE_NAME_KEY, fullName);
         if (data.session?.user) {
           currentUser = data.session.user;
+          localStorage.setItem(CERTIFICATE_NAME_KEY, currentUser.user_metadata?.full_name || fullName);
           await hydrateUserProgress(currentUser);
           updateAccountUI();
           closeModal();
@@ -231,6 +249,9 @@
         if (error) throw error;
         currentUser = data.user || data.session?.user || null;
         if (!currentUser) throw new Error('Sesi login tidak ditemukan. Silakan coba lagi.');
+        const savedProfileName = String(currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || '').trim();
+        if (savedProfileName) localStorage.setItem(CERTIFICATE_NAME_KEY, savedProfileName);
+        else localStorage.removeItem(CERTIFICATE_NAME_KEY);
         await hydrateUserProgress(currentUser);
         updateAccountUI();
         closeModal();
@@ -384,7 +405,8 @@
     const label = $('#raAuthUserLabel');
     if (!button || !label) return;
     if (currentUser) {
-      label.textContent = currentUser.email || 'Akun aktif';
+      const displayName = String(currentUser.user_metadata?.full_name || '').trim();
+      label.textContent = displayName || currentUser.email || 'Akun aktif';
       label.title = currentUser.email || 'Akun aktif';
       button.textContent = 'Keluar';
       button.classList.remove('primary');
@@ -409,12 +431,32 @@
       window.clearTimeout(saveTimer);
       localStorage.removeItem(STORE_KEY);
       localStorage.removeItem(OWNER_KEY);
+      localStorage.removeItem(CERTIFICATE_NAME_KEY);
       window.location.reload();
     } catch (error) {
       notify(`Belum berhasil keluar: ${friendlyError(error)}`, true);
       if (button) button.disabled = false;
     }
   }
+
+  async function saveFullName(name) {
+    const cleanName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (cleanName.length < 2) throw new Error('Nama lengkap minimal 2 karakter.');
+    localStorage.setItem(CERTIFICATE_NAME_KEY, cleanName);
+    if (!client || !currentUser) return { savedLocally: true, savedToAccount: false, fullName: cleanName };
+    const { data, error } = await client.auth.updateUser({
+      data: { ...(currentUser.user_metadata || {}), full_name: cleanName }
+    });
+    if (error) throw error;
+    currentUser = data.user || currentUser;
+    return { savedLocally: true, savedToAccount: true, fullName: cleanName };
+  }
+
+  window.RUANGASN_AUTH = {
+    getUser: () => currentUser,
+    getFullName: () => String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || localStorage.getItem(CERTIFICATE_NAME_KEY) || '').trim(),
+    saveFullName
+  };
 
   async function init() {
     buildUI();
