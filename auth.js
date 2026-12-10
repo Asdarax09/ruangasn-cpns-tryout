@@ -9,6 +9,11 @@
   const OWNER_KEY = 'ruangasn_user_owner_v1';
   const PENDING_NEW_USER_KEY = 'ruangasn_pending_new_user_v1';
   const USER_PROGRESS_PREFIX = `${STORE_KEY}::user::`;
+  const DIRTY_PROGRESS_PREFIX = `${STORE_KEY}::dirty::`;
+  const IDLE_ACTIVITY_PREFIX = 'ruangasn_last_activity_v1::';
+  const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+  const IDLE_CHECK_INTERVAL_MS = 10 * 1000;
+  const CLOUD_POLL_INTERVAL_MS = 15 * 1000;
   const TABLE = 'ruangasn_user_progress';
   const config = window.RUANGASN_SUPABASE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey &&
@@ -22,6 +27,13 @@
   let syncBusy = false;
   let syncAgain = false;
   let authMode = 'login';
+  let idleCheckTimer = null;
+  let cloudPollTimer = null;
+  let lastCloudUpdatedAt = null;
+  let applyingRemoteProgress = false;
+  let sessionSignOutBusy = false;
+  let lastActivityWrite = 0;
+  let activityTrackingInstalled = false;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const safeParse = (raw, fallback = {}) => {
@@ -89,6 +101,8 @@
       .ra-auth-note{display:flex;align-items:flex-start;gap:9px;padding:12px 13px;margin-top:19px;background:#f1f6fa;border:1px solid #e8eff5;border-radius:11px;color:#687a8d;font-size:10px;line-height:1.65}
       .ra-auth-note:before{content:'✓';flex:0 0 18px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#e0f2eb;color:#218264;font-size:11px;font-weight:900}
       .ra-auth-required .app-shell{display:none!important}
+      .ra-auth-overlay.ra-auth-checking .ra-auth-dialog{display:none!important}
+      .ra-auth-overlay.ra-auth-checking::after{content:'Memeriksa sesi akun…';position:absolute;inset:0;display:grid;place-items:center;color:#24577d;font:800 13px 'DM Sans',sans-serif;letter-spacing:.2px;pointer-events:none}
       @media(max-width:620px){.ra-auth-user{display:none}.ra-auth-btn{padding:9px 11px;font-size:10px}.ra-auth-overlay,.ra-auth-overlay.ra-auth-gate{padding:14px}.ra-auth-dialog,.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{width:min(100%,440px);max-height:calc(100dvh - 28px);padding:27px 22px 23px;border-radius:20px}.ra-auth-logo{width:156px;max-height:54px}.ra-auth-brand{margin-bottom:18px}.ra-auth-dialog h2{font-size:24px}.ra-auth-subtitle{font-size:11px;margin-bottom:19px}}
       @media(max-width:370px){.ra-auth-dialog,.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{padding:23px 17px 20px}.ra-auth-brand-label{font-size:8px;letter-spacing:.8px;padding:6px 8px}.ra-auth-logo{width:138px}}
     `;
@@ -263,6 +277,12 @@
     }
   }
 
+  function setAuthChecking(checking) {
+    document.body.classList.toggle('ra-auth-checking', Boolean(checking));
+    const overlay = $('#raAuthOverlay');
+    if (overlay) overlay.classList.toggle('ra-auth-checking', Boolean(checking));
+  }
+
   function updateModalMode() {
     const register = authMode === 'register';
     const forgot = authMode === 'forgot';
@@ -373,8 +393,10 @@
             console.error('[RuangASN recovery sync]', syncError);
           }
           updateAccountUI();
+          startSessionMonitors(true);
         }
         authMode = 'login';
+        setAuthChecking(false);
         setAccessRequired(false);
         closeModal();
         notify('Kata sandi berhasil diperbarui. Kamu dapat melanjutkan belajar.');
@@ -403,6 +425,8 @@
             notify('Akun berhasil dibuat, tetapi sinkronisasi cloud belum siap. Fitur tetap dapat digunakan.', true);
           }
           updateAccountUI();
+          startSessionMonitors(true);
+          setAuthChecking(false);
           setAccessRequired(false);
           closeModal();
           notify('Akun berhasil dibuat. Selamat datang di RuangASN.');
@@ -422,6 +446,8 @@
           notify('Login berhasil, tetapi sinkronisasi riwayat cloud gagal. Fitur tetap dapat digunakan di perangkat ini.', true);
         }
         updateAccountUI();
+        startSessionMonitors(true);
+        setAuthChecking(false);
         setAccessRequired(false);
         closeModal();
         notify('Berhasil masuk. Selamat belajar di RuangASN.');
@@ -492,9 +518,18 @@
     return `${USER_PROGRESS_PREFIX}${userId}`;
   }
 
+  function dirtyProgressKey(userId) {
+    return `${DIRTY_PROGRESS_PREFIX}${userId}`;
+  }
+
+  function idleActivityKey(userId) {
+    return `${IDLE_ACTIVITY_PREFIX}${userId}`;
+  }
+
   async function hydrateUserProgress(user, options = {}) {
     if (!client || !user?.id) return;
     readyToSync = false;
+    lastCloudUpdatedAt = null;
 
     const userId = String(user.id);
     const sharedRaw = localStorage.getItem(STORE_KEY) || '';
@@ -503,9 +538,9 @@
     const scopedRaw = localStorage.getItem(scopedKey) || '';
     const pendingNewUserId = localStorage.getItem(PENDING_NEW_USER_KEY);
     const isFreshAccount = Boolean(options.freshAccount || pendingNewUserId === userId);
+    const pendingLocalSync = Boolean(localStorage.getItem(dirtyProgressKey(userId)));
 
     // Simpan salinan data lama yang tidak boleh otomatis diwariskan akun lain.
-    // Ini hanya cadangan lokal dan tidak pernah dibaca sebagai progres akun baru.
     if (ownerId && ownerId !== userId && sharedRaw) {
       const previousUserKey = userProgressKey(ownerId);
       if (!localStorage.getItem(previousUserKey)) localStorage.setItem(previousUserKey, sharedRaw);
@@ -516,45 +551,114 @@
 
     const { data, error } = await client
       .from(TABLE)
-      .select('progress')
+      .select('progress,updated_at')
       .eq('user_id', userId)
       .maybeSingle();
     if (error) throw error;
 
     const cloud = data?.progress && typeof data.progress === 'object' ? data.progress : null;
-
-    // Data dari STORE_KEY hanya dipercaya bila penanda pemilik sama dengan user
-    // saat ini. Data tanpa owner dianggap legacy/ambigu dan TIDAK otomatis diimpor.
-    // Kunci per-user menjadi sumber lokal utama untuk pergantian akun di perangkat sama.
     let merged;
+
     if (isFreshAccount) {
+      // Pendaftaran baru selalu dimulai dari kosong; tidak menggabungkan data lama.
       merged = emptyProgress();
+    } else if (cloud && pendingLocalSync) {
+      // Pertahankan perubahan lokal yang belum berhasil dikirim. Penanda dirty
+      // dan snapshot per-user keduanya memakai user ID sebagai namespace.
+      const trustedRaw = scopedRaw || (ownerId === userId ? sharedRaw : '');
+      const local = trustedRaw ? safeParse(trustedRaw, emptyProgress()) : emptyProgress();
+      // Snapshot dirty dibuat saat app lokal berubah. Untuk perubahan lokal yang
+      // belum sempat tersinkron, gunakan snapshot tersebut sebagai intent terbaru
+      // agar penghapusan riwayat tidak dibatalkan oleh merge yang bersifat union.
+      merged = local;
+    } else if (cloud) {
+      // Cloud adalah sumber utama untuk sesi yang sudah tersinkron.
+      // Ini mencegah riwayat lama yang tertinggal di browser menimpa data terbaru.
+      merged = cloud;
     } else {
-      const trustedLocalRaw = scopedRaw || (ownerId === userId ? sharedRaw : '');
-      const local = trustedLocalRaw ? safeParse(trustedLocalRaw, emptyProgress()) : emptyProgress();
-      merged = mergeProgress(local, cloud || emptyProgress(), false);
+      // Migrasi lokal hanya boleh dari snapshot yang memang dimiliki user ini.
+      const trustedRaw = scopedRaw || (ownerId === userId ? sharedRaw : '');
+      merged = trustedRaw ? safeParse(trustedRaw, emptyProgress()) : emptyProgress();
     }
 
     const mergedRaw = JSON.stringify(merged);
     currentUser = user;
+    applyingRemoteProgress = true;
+    try {
+      localStorage.setItem(scopedKey, mergedRaw);
+      localStorage.setItem(OWNER_KEY, userId);
+      localStorage.setItem(STORE_KEY, mergedRaw);
+    } finally {
+      applyingRemoteProgress = false;
+    }
 
-    // Simpan snapshot terpisah untuk akun ini sebelum mengaktifkan sinkronisasi.
-    localStorage.setItem(scopedKey, mergedRaw);
-    localStorage.setItem(OWNER_KEY, userId);
-    localStorage.setItem(STORE_KEY, mergedRaw);
-
+    const updatedAt = new Date().toISOString();
     const { error: saveError } = await client.from(TABLE).upsert({
       user_id: userId,
       progress: merged,
-      updated_at: new Date().toISOString()
+      updated_at: updatedAt
     }, { onConflict: 'user_id' });
     if (saveError) throw saveError;
 
+    localStorage.removeItem(dirtyProgressKey(userId));
     if (pendingNewUserId === userId) localStorage.removeItem(PENDING_NEW_USER_KEY);
+    lastCloudUpdatedAt = updatedAt;
     readyToSync = true;
     updateAccountUI();
     if (sharedRaw !== mergedRaw) {
       window.dispatchEvent(new CustomEvent('ruangasn:progress-hydrated', { detail: merged }));
+    }
+  }
+
+  function applyCloudProgress(progress, updatedAt) {
+    if (!currentUser || !progress || typeof progress !== 'object') return;
+    const userId = String(currentUser.id);
+    const remoteRaw = JSON.stringify(progress);
+    const currentRaw = localStorage.getItem(STORE_KEY) || '';
+    lastCloudUpdatedAt = updatedAt || lastCloudUpdatedAt;
+
+    if (remoteRaw === currentRaw) return;
+    applyingRemoteProgress = true;
+    try {
+      localStorage.setItem(userProgressKey(userId), remoteRaw);
+      localStorage.setItem(OWNER_KEY, userId);
+      localStorage.setItem(STORE_KEY, remoteRaw);
+    } finally {
+      applyingRemoteProgress = false;
+    }
+    window.dispatchEvent(new CustomEvent('ruangasn:progress-hydrated', { detail: progress }));
+    notify('Riwayat akun diperbarui dari cloud.');
+  }
+
+  async function pullCloudProgress() {
+    if (!client || !currentUser || syncBusy) return;
+    const userId = String(currentUser.id);
+    if (localStorage.getItem(OWNER_KEY) !== userId) return;
+    if (localStorage.getItem(dirtyProgressKey(userId))) {
+      if (readyToSync) scheduleSync();
+      return;
+    }
+
+    try {
+      const { data, error } = await client
+        .from(TABLE)
+        .select('progress,updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data?.progress || typeof data.progress !== 'object') return;
+
+      const remoteTimestamp = data.updated_at ? new Date(data.updated_at).getTime() : 0;
+      const knownTimestamp = lastCloudUpdatedAt ? new Date(lastCloudUpdatedAt).getTime() : 0;
+      const localRaw = localStorage.getItem(STORE_KEY) || '';
+      const remoteRaw = JSON.stringify(data.progress);
+      if (remoteRaw !== localRaw && (!knownTimestamp || remoteTimestamp >= knownTimestamp)) {
+        applyCloudProgress(data.progress, data.updated_at);
+      } else if (data.updated_at) {
+        lastCloudUpdatedAt = data.updated_at;
+      }
+    } catch (error) {
+      console.warn('[RuangASN cloud refresh]', error);
     }
   }
 
@@ -580,9 +684,14 @@
         if (error) throw error;
 
         currentUser = user;
-        localStorage.setItem(userProgressKey(user.id), blankRaw);
-        localStorage.setItem(OWNER_KEY, String(user.id));
-        localStorage.setItem(STORE_KEY, blankRaw);
+        applyingRemoteProgress = true;
+        try {
+          localStorage.setItem(userProgressKey(user.id), blankRaw);
+          localStorage.setItem(OWNER_KEY, String(user.id));
+          localStorage.setItem(STORE_KEY, blankRaw);
+        } finally { applyingRemoteProgress = false; }
+        localStorage.removeItem(dirtyProgressKey(user.id));
+        lastCloudUpdatedAt = new Date().toISOString();
         if (localStorage.getItem(PENDING_NEW_USER_KEY) === String(user.id)) {
           localStorage.removeItem(PENDING_NEW_USER_KEY);
         }
@@ -615,12 +724,15 @@
     try {
       const progress = readLocalProgress();
       localStorage.setItem(userProgressKey(currentUser.id), JSON.stringify(progress));
+      const updatedAt = new Date().toISOString();
       const { error } = await client.from(TABLE).upsert({
         user_id: currentUser.id,
         progress,
-        updated_at: new Date().toISOString()
+        updated_at: updatedAt
       }, { onConflict: 'user_id' });
       if (error) throw error;
+      localStorage.removeItem(dirtyProgressKey(currentUser.id));
+      lastCloudUpdatedAt = updatedAt;
       const label = $('#raAuthUserLabel');
       if (label) label.title = 'Sinkronisasi terakhir berhasil';
     } catch (error) {
@@ -645,15 +757,125 @@
     const nativeSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       nativeSetItem.call(this, key, value);
-      if (this === window.localStorage && key === STORE_KEY && currentUser &&
-          localStorage.getItem(OWNER_KEY) === String(currentUser.id)) scheduleSync();
+      if (this === window.localStorage && key === STORE_KEY && currentUser && readyToSync && !applyingRemoteProgress &&
+          localStorage.getItem(OWNER_KEY) === String(currentUser.id)) {
+        localStorage.setItem(dirtyProgressKey(currentUser.id), String(Date.now()));
+        scheduleSync();
+      }
     };
     window.addEventListener('storage', event => {
-      if (event.key === STORE_KEY) scheduleSync();
+      if (event.key === STORE_KEY && currentUser && localStorage.getItem(OWNER_KEY) === String(currentUser.id)) {
+        localStorage.setItem(dirtyProgressKey(currentUser.id), String(Date.now()));
+        scheduleSync();
+      }
     });
     window.addEventListener('beforeunload', () => {
-      if (currentUser && readyToSync) syncProgress();
+      // Perubahan sudah ditandai dirty saat localStorage ditulis. Hindari
+      // mengandalkan async network call pada beforeunload.
+      if (currentUser && readyToSync) scheduleSync();
     });
+  }
+
+  function stopSessionMonitors() {
+    if (idleCheckTimer) window.clearInterval(idleCheckTimer);
+    if (cloudPollTimer) window.clearInterval(cloudPollTimer);
+    idleCheckTimer = null;
+    cloudPollTimer = null;
+  }
+
+  function markUserActivity() {
+    if (!currentUser) return;
+    const now = Date.now();
+    if (now - lastActivityWrite < 1500) return;
+    lastActivityWrite = now;
+    try { localStorage.setItem(idleActivityKey(currentUser.id), String(now)); } catch {}
+  }
+
+  function checkIdleTimeout() {
+    if (!currentUser || sessionSignOutBusy) return;
+    const raw = localStorage.getItem(idleActivityKey(currentUser.id));
+    const lastActivity = Number(raw || 0);
+    if (!lastActivity) {
+      markUserActivity();
+      return;
+    }
+    if (Date.now() - lastActivity >= IDLE_TIMEOUT_MS) {
+      expireIdleSession();
+    }
+  }
+
+  async function finalizeSignOut(message) {
+    const oldUserId = currentUser?.id ? String(currentUser.id) : null;
+    currentUser = null;
+    readyToSync = false;
+    syncAgain = false;
+    window.clearTimeout(saveTimer);
+    stopSessionMonitors();
+    if (oldUserId) localStorage.removeItem(idleActivityKey(oldUserId));
+    lastActivityWrite = 0;
+    // Hapus hanya pointer aktif. Snapshot per user dan cloud tetap dipertahankan.
+    if (!oldUserId || localStorage.getItem(OWNER_KEY) === oldUserId) {
+      localStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(OWNER_KEY);
+    }
+    updateAccountUI();
+    setAuthChecking(false);
+    setAccessRequired(true, message);
+  }
+
+  async function expireIdleSession() {
+    if (!client || !currentUser || sessionSignOutBusy) return;
+    sessionSignOutBusy = true;
+    const userId = String(currentUser.id);
+    try {
+      await syncProgress();
+      const { error } = await client.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+      await finalizeSignOut('Sesi berakhir karena tidak ada aktivitas selama 15 menit. Silakan masuk kembali.');
+      notify('Kamu otomatis keluar setelah 15 menit tidak aktif.');
+    } catch (error) {
+      console.error('[RuangASN idle logout]', error);
+      // Jika signOut gagal karena koneksi, kunci UI tetap aktif setelah timeout.
+      await finalizeSignOut('Sesi tidak aktif. Silakan masuk kembali untuk melanjutkan.');
+    } finally {
+      sessionSignOutBusy = false;
+    }
+  }
+
+  function startSessionMonitors(isFreshLogin = false) {
+    stopSessionMonitors();
+    if (!currentUser) return;
+    const activityKey = idleActivityKey(currentUser.id);
+    const prior = Number(localStorage.getItem(activityKey) || 0);
+    if (isFreshLogin || !prior) {
+      lastActivityWrite = 0;
+      markUserActivity();
+    }
+    idleCheckTimer = window.setInterval(checkIdleTimeout, IDLE_CHECK_INTERVAL_MS);
+    cloudPollTimer = window.setInterval(pullCloudProgress, CLOUD_POLL_INTERVAL_MS);
+    checkIdleTimeout();
+  }
+
+  function installActivityTracking() {
+    if (activityTrackingInstalled) return;
+    activityTrackingInstalled = true;
+    const events = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel', 'scroll', 'click'];
+    events.forEach(type => window.addEventListener(type, markUserActivity, { passive: true }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkIdleTimeout();
+        pullCloudProgress();
+      }
+    });
+    window.addEventListener('pageshow', () => {
+      checkIdleTimeout();
+      pullCloudProgress();
+    });
+    window.addEventListener('focus', () => {
+      checkIdleTimeout();
+      pullCloudProgress();
+    });
+    window.addEventListener('online', () => pullCloudProgress());
   }
 
   function updateAccountUI() {
@@ -674,33 +896,34 @@
   }
 
   async function signOut() {
-    if (!client || !currentUser) return;
+    if (!client || !currentUser || sessionSignOutBusy) return;
     const button = $('#raAuthOpen');
     if (button) button.disabled = true;
+    sessionSignOutBusy = true;
     try {
       await syncProgress();
-      const { error } = await client.auth.signOut();
+      const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
-      currentUser = null;
-      readyToSync = false;
-      window.clearTimeout(saveTimer);
-      localStorage.removeItem(STORE_KEY);
-      localStorage.removeItem(OWNER_KEY);
-      setAccessRequired(true, 'Kamu sudah keluar. Masuk kembali atau buat akun untuk membuka seluruh fitur RuangASN.');
-      window.location.reload();
+      await finalizeSignOut('Kamu sudah keluar. Masuk kembali atau buat akun untuk membuka seluruh fitur RuangASN.');
+      notify('Berhasil keluar dari akun.');
     } catch (error) {
       notify(`Belum berhasil keluar: ${friendlyError(error)}`, true);
       if (button) button.disabled = false;
+    } finally {
+      sessionSignOutBusy = false;
     }
   }
 
   async function init() {
     buildUI();
     updateAccountUI();
+    setAuthChecking(true);
     setAccessRequired(true, 'Memeriksa sesi akun…');
+    installActivityTracking();
 
     if (!configured) {
       console.warn('[RuangASN] Supabase belum dikonfigurasi. Isi supabase-config.js untuk mengaktifkan login.');
+      setAuthChecking(false);
       openModal();
       setMessage('Login wajib belum dapat digunakan karena konfigurasi Supabase belum lengkap. Hubungi pengelola.', true);
       $('#raAuthSubmit').disabled = true;
@@ -709,6 +932,7 @@
     }
     if (!window.supabase?.createClient) {
       console.error('[RuangASN] Supabase JS belum termuat.');
+      setAuthChecking(false);
       openModal();
       setMessage('Layanan autentikasi gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.', true);
       $('#raAuthSubmit').disabled = true;
@@ -727,29 +951,36 @@
     installStorageWatcher();
 
     client.auth.onAuthStateChange((event, session) => {
+      // INITIAL_SESSION sengaja tidak mengubah gate. init() memakai hasil
+      // getSession() sebagai satu-satunya keputusan awal agar refresh tidak
+      // mengunci halaman secara prematur ketika Supabase sedang memulihkan sesi.
+      if (event === 'INITIAL_SESSION') return;
       if (event === 'PASSWORD_RECOVERY') {
         currentUser = session?.user || currentUser;
         authMode = 'recovery';
+        setAuthChecking(false);
         setAccessRequired(true, 'Tautan pemulihan diterima. Silakan buat kata sandi baru.');
         openModal();
         updateModalMode();
         setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
         return;
       }
+      if (event === 'SIGNED_OUT') {
+        if (!sessionSignOutBusy) {
+          finalizeSignOut('Sesi akun berakhir. Masuk kembali untuk melanjutkan belajar.');
+        }
+        return;
+      }
       if (session?.user) {
         currentUser = session.user;
         updateAccountUI();
-      } else if (!session) {
-        currentUser = null;
-        readyToSync = false;
-        updateAccountUI();
-        setAccessRequired(true, 'Sesi akun berakhir. Masuk kembali untuk melanjutkan belajar.');
       }
     });
 
     const { data, error } = await client.auth.getSession();
     if (error) {
       console.error('[RuangASN auth]', error);
+      setAuthChecking(false);
       openModal();
       setMessage('Tidak dapat memeriksa sesi akun. Periksa koneksi, lalu coba muat ulang halaman.', true);
       return;
@@ -757,8 +988,14 @@
 
     if (data?.session?.user) {
       currentUser = data.session.user;
-      if (authMode === 'recovery' || recoveryFromUrl) {
+      const priorActivity = Number(localStorage.getItem(idleActivityKey(currentUser.id)) || 0);
+      if (priorActivity && Date.now() - priorActivity >= IDLE_TIMEOUT_MS && !(authMode === 'recovery' || recoveryFromUrl)) {
+        setAuthChecking(false);
+        await expireIdleSession();
+        openModal();
+      } else if (authMode === 'recovery' || recoveryFromUrl) {
         authMode = 'recovery';
+        setAuthChecking(false);
         openModal();
         setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
       } else {
@@ -767,15 +1004,19 @@
         } catch (syncError) {
           readyToSync = false;
           console.error('[RuangASN restore]', syncError);
-          notify('Login berhasil, tetapi riwayat cloud gagal dimuat. Fitur tetap dapat digunakan; sinkronisasi perlu diperiksa.', true);
+          notify('Login berhasil, tetapi sinkronisasi riwayat cloud gagal dimuat. Coba periksa koneksi internet.', true);
         }
         updateAccountUI();
+        setAuthChecking(false);
         setAccessRequired(false);
+        startSessionMonitors(false);
       }
     } else {
       currentUser = null;
       readyToSync = false;
+      stopSessionMonitors();
       updateAccountUI();
+      setAuthChecking(false);
       openModal();
       setMessage('Masuk atau buat akun gratis untuk membuka seluruh halaman dan fitur RuangASN.');
     }
