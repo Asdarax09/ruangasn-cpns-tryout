@@ -7,6 +7,8 @@
 
   const STORE_KEY = 'ruangasn_cpns_2026_v1';
   const OWNER_KEY = 'ruangasn_user_owner_v1';
+  const PENDING_NEW_USER_KEY = 'ruangasn_pending_new_user_v1';
+  const USER_PROGRESS_PREFIX = `${STORE_KEY}::user::`;
   const TABLE = 'ruangasn_user_progress';
   const config = window.RUANGASN_SUPABASE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey &&
@@ -365,7 +367,7 @@
         if (error) throw error;
         currentUser = data?.user || currentUser;
         if (currentUser) {
-          try { await hydrateUserProgress(currentUser); }
+          try { await restoreOrResetUserProgress(currentUser); }
           catch (syncError) {
             readyToSync = false;
             console.error('[RuangASN recovery sync]', syncError);
@@ -386,10 +388,15 @@
           options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
         });
         if (error) throw error;
+        // Tandai ID akun yang benar-benar baru dibuat. Saat sesi tersedia sekarang
+        // atau setelah verifikasi email, akun baru harus mulai dengan progres kosong.
+        const genuinelyNewUser = data.user?.id &&
+          (!Array.isArray(data.user.identities) || data.user.identities.length > 0);
+        if (genuinelyNewUser) localStorage.setItem(PENDING_NEW_USER_KEY, data.user.id);
         if (data.session?.user) {
           currentUser = data.session.user;
           try {
-            await hydrateUserProgress(currentUser);
+            await hydrateUserProgress(currentUser, { freshAccount: true });
           } catch (syncError) {
             readyToSync = false;
             console.error('[RuangASN first sync]', syncError);
@@ -408,7 +415,7 @@
         currentUser = data.user || data.session?.user || null;
         if (!currentUser) throw new Error('Sesi login tidak ditemukan. Silakan coba lagi.');
         try {
-          await hydrateUserProgress(currentUser);
+          await restoreOrResetUserProgress(currentUser);
         } catch (syncError) {
           readyToSync = false;
           console.error('[RuangASN restore]', syncError);
@@ -481,51 +488,133 @@
     return safeParse(localStorage.getItem(STORE_KEY), emptyProgress());
   }
 
-  async function hydrateUserProgress(user) {
+  function userProgressKey(userId) {
+    return `${USER_PROGRESS_PREFIX}${userId}`;
+  }
+
+  async function hydrateUserProgress(user, options = {}) {
     if (!client || !user?.id) return;
     readyToSync = false;
-    const beforeRaw = localStorage.getItem(STORE_KEY) || '';
-    const local = safeParse(beforeRaw, emptyProgress());
+
+    const userId = String(user.id);
+    const sharedRaw = localStorage.getItem(STORE_KEY) || '';
     const ownerId = localStorage.getItem(OWNER_KEY);
-    const canImportLocal = !ownerId || ownerId === user.id;
+    const scopedKey = userProgressKey(userId);
+    const scopedRaw = localStorage.getItem(scopedKey) || '';
+    const pendingNewUserId = localStorage.getItem(PENDING_NEW_USER_KEY);
+    const isFreshAccount = Boolean(options.freshAccount || pendingNewUserId === userId);
+
+    // Simpan salinan data lama yang tidak boleh otomatis diwariskan akun lain.
+    // Ini hanya cadangan lokal dan tidak pernah dibaca sebagai progres akun baru.
+    if (ownerId && ownerId !== userId && sharedRaw) {
+      const previousUserKey = userProgressKey(ownerId);
+      if (!localStorage.getItem(previousUserKey)) localStorage.setItem(previousUserKey, sharedRaw);
+    } else if (!ownerId && sharedRaw) {
+      const legacyBackupKey = `${STORE_KEY}::unassigned-backup`;
+      if (!localStorage.getItem(legacyBackupKey)) localStorage.setItem(legacyBackupKey, sharedRaw);
+    }
 
     const { data, error } = await client
       .from(TABLE)
       .select('progress')
-      .eq('user_id', user.id)
+      .eq('user_id', userId)
       .maybeSingle();
     if (error) throw error;
 
     const cloud = data?.progress && typeof data.progress === 'object' ? data.progress : null;
-    const merged = ownerId && ownerId !== user.id
-      ? (cloud || emptyProgress())
-      : mergeProgress(canImportLocal ? local : emptyProgress(), cloud || emptyProgress(), !ownerId && Boolean(cloud));
-    const mergedRaw = JSON.stringify(merged);
 
-    localStorage.setItem(STORE_KEY, mergedRaw);
-    localStorage.setItem(OWNER_KEY, user.id);
+    // Data dari STORE_KEY hanya dipercaya bila penanda pemilik sama dengan user
+    // saat ini. Data tanpa owner dianggap legacy/ambigu dan TIDAK otomatis diimpor.
+    // Kunci per-user menjadi sumber lokal utama untuk pergantian akun di perangkat sama.
+    let merged;
+    if (isFreshAccount) {
+      merged = emptyProgress();
+    } else {
+      const trustedLocalRaw = scopedRaw || (ownerId === userId ? sharedRaw : '');
+      const local = trustedLocalRaw ? safeParse(trustedLocalRaw, emptyProgress()) : emptyProgress();
+      merged = mergeProgress(local, cloud || emptyProgress(), false);
+    }
+
+    const mergedRaw = JSON.stringify(merged);
     currentUser = user;
 
+    // Simpan snapshot terpisah untuk akun ini sebelum mengaktifkan sinkronisasi.
+    localStorage.setItem(scopedKey, mergedRaw);
+    localStorage.setItem(OWNER_KEY, userId);
+    localStorage.setItem(STORE_KEY, mergedRaw);
+
     const { error: saveError } = await client.from(TABLE).upsert({
-      user_id: user.id,
+      user_id: userId,
       progress: merged,
       updated_at: new Date().toISOString()
     }, { onConflict: 'user_id' });
     if (saveError) throw saveError;
 
+    if (pendingNewUserId === userId) localStorage.removeItem(PENDING_NEW_USER_KEY);
     readyToSync = true;
     updateAccountUI();
-    if (beforeRaw !== mergedRaw) {
+    if (sharedRaw !== mergedRaw) {
       window.dispatchEvent(new CustomEvent('ruangasn:progress-hydrated', { detail: merged }));
     }
   }
 
+  // Alat pemulihan satu kali untuk akun yang terlanjur menerima riwayat akun lain.
+  // Query string hanya mengosongkan baris milik user yang sedang login (RLS tetap berlaku).
+  async function restoreOrResetUserProgress(user, options = {}) {
+    const url = new URL(window.location.href);
+    const resetRequested = url.searchParams.get('ra-reset-own-progress') === '1';
+
+    if (resetRequested && user?.id) {
+      const confirmed = window.confirm(
+        `Kosongkan seluruh riwayat dan progres untuk akun ${user.email || 'ini'}?\n\n` +
+        'Tindakan ini hanya menyentuh akun yang sedang login. Riwayat akun lama tidak akan dihapus.'
+      );
+      if (confirmed) {
+        const blank = emptyProgress();
+        const blankRaw = JSON.stringify(blank);
+        const { error } = await client.from(TABLE).upsert({
+          user_id: user.id,
+          progress: blank,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'user_id' });
+        if (error) throw error;
+
+        currentUser = user;
+        localStorage.setItem(userProgressKey(user.id), blankRaw);
+        localStorage.setItem(OWNER_KEY, String(user.id));
+        localStorage.setItem(STORE_KEY, blankRaw);
+        if (localStorage.getItem(PENDING_NEW_USER_KEY) === String(user.id)) {
+          localStorage.removeItem(PENDING_NEW_USER_KEY);
+        }
+        readyToSync = true;
+        updateAccountUI();
+        window.dispatchEvent(new CustomEvent('ruangasn:progress-hydrated', { detail: blank }));
+        notify('Riwayat akun ini sudah dikosongkan. Data akun lain tetap aman.');
+      } else {
+        await hydrateUserProgress(user, options);
+      }
+
+      url.searchParams.delete('ra-reset-own-progress');
+      window.history.replaceState({}, document.title, `${url.pathname}${url.search}${url.hash}`);
+      return;
+    }
+
+    await hydrateUserProgress(user, options);
+  }
+
   async function syncProgress() {
     if (!client || !currentUser || !readyToSync) return;
+    // Pengaman terakhir: jangan pernah mengirim STORE_KEY bila pemilik lokal
+    // tidak cocok dengan akun Supabase yang sedang aktif.
+    if (localStorage.getItem(OWNER_KEY) !== String(currentUser.id)) {
+      console.warn('[RuangASN] Sync dibatalkan: pemilik data lokal tidak cocok dengan akun aktif.');
+      return;
+    }
     if (syncBusy) { syncAgain = true; return; }
     syncBusy = true;
     try {
       const progress = readLocalProgress();
+      localStorage.setItem(userProgressKey(currentUser.id), JSON.stringify(progress));
       const { error } = await client.from(TABLE).upsert({
         user_id: currentUser.id,
         progress,
@@ -556,7 +645,8 @@
     const nativeSetItem = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       nativeSetItem.call(this, key, value);
-      if (this === window.localStorage && key === STORE_KEY) scheduleSync();
+      if (this === window.localStorage && key === STORE_KEY && currentUser &&
+          localStorage.getItem(OWNER_KEY) === String(currentUser.id)) scheduleSync();
     };
     window.addEventListener('storage', event => {
       if (event.key === STORE_KEY) scheduleSync();
@@ -673,7 +763,7 @@
         setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
       } else {
         try {
-          await hydrateUserProgress(currentUser);
+          await restoreOrResetUserProgress(currentUser);
         } catch (syncError) {
           readyToSync = false;
           console.error('[RuangASN restore]', syncError);
