@@ -329,7 +329,7 @@
     readyToSync = true;
     updateAccountUI();
     if (beforeRaw !== mergedRaw) {
-      window.location.reload();
+      window.dispatchEvent(new CustomEvent('ruangasn:progress-hydrated', { detail: merged }));
     }
   }
 

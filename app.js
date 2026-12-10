@@ -1134,4 +1134,26 @@
   updateDashboard();
   renderHistory();
   renderExamPreview();
+  // Terima progres hasil gabungan dari Supabase tanpa memuat ulang halaman.
+  window.addEventListener('ruangasn:progress-hydrated', (event) => {
+    const data = event.detail && typeof event.detail === 'object'
+      ? event.detail
+      : safeParse(localStorage.getItem(STORE_KEY), {});
+
+    state.exam = data.activeExam || null;
+    state.lastResult = data.lastResult || null;
+    state.history = Array.isArray(data.history) ? data.history : [];
+    state.materialSeen = Array.isArray(data.materialSeen) ? data.materialSeen : [];
+    state.practiceCount = Number(data.practiceCount || 0);
+    state.practiceCorrect = Number(data.practiceCorrect || 0);
+    state.usedQuestionIds = Array.isArray(data.usedQuestionIds) ? data.usedQuestionIds : [];
+    state.examSessionsStarted = Number(data.examSessionsStarted || 0);
+
+    updateDashboard();
+    renderHistory();
+    renderExamPreview();
+    if (state.page === 'result' && state.lastResult) renderResult();
+    if (state.page === 'player' && state.exam) renderExam();
+    if (state.page === 'player' && !state.exam) go('tryout');
+  });
 })();
