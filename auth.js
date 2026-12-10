@@ -7,7 +7,6 @@
 
   const STORE_KEY = 'ruangasn_cpns_2026_v1';
   const OWNER_KEY = 'ruangasn_user_owner_v1';
-  const CERTIFICATE_NAME_KEY = 'ruangasn_certificate_name_v1';
   const TABLE = 'ruangasn_user_progress';
   const config = window.RUANGASN_SUPABASE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey &&
@@ -56,13 +55,19 @@
       .ra-auth-btn:disabled{opacity:.55;cursor:wait}
       .ra-auth-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(9,23,41,.56);backdrop-filter:blur(5px)}
       .ra-auth-overlay[hidden]{display:none!important}
+      .ra-auth-overlay.ra-auth-gate{z-index:3000;background:radial-gradient(circle at 18% 12%,rgba(73,145,204,.22),transparent 34%),linear-gradient(135deg,#eaf2fa 0%,#f7faff 48%,#e7f0f8 100%);backdrop-filter:blur(10px)}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-dialog{width:min(100%,460px);padding:32px;border-radius:22px;box-shadow:0 28px 90px rgba(22,55,88,.22)}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-close{display:none!important}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-brand{display:inline-flex;align-items:center;gap:8px;padding:7px 10px;background:#edf5fc;border-radius:7px}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-brand:before{content:'R';display:inline-grid;place-items:center;width:22px;height:22px;background:#1d5d91;color:#fff;border-radius:6px;font:800 13px Manrope,sans-serif}
+      .ra-auth-overlay.ra-auth-gate .ra-auth-dialog h2{font-size:27px}
+      @media(max-width:620px){.ra-auth-overlay.ra-auth-gate{padding:16px}.ra-auth-overlay.ra-auth-gate .ra-auth-dialog{padding:26px 20px;border-radius:18px}}
       .ra-auth-dialog{position:relative;width:min(100%,430px);padding:27px;background:#fff;border:1px solid #e3eaf1;border-radius:20px;box-shadow:0 24px 80px rgba(6,23,43,.28);color:#1c2737}
       .ra-auth-close{position:absolute;right:15px;top:13px;width:34px;height:34px;border:0;border-radius:9px;background:#f2f5f8;color:#526173;font-size:21px;cursor:pointer}
       .ra-auth-brand{font:800 11px 'Manrope',sans-serif;letter-spacing:1.6px;color:#2872ad}
       .ra-auth-dialog h2{font:800 24px 'Manrope',sans-serif;letter-spacing:-.7px;margin:10px 0 6px}
       .ra-auth-subtitle{font-size:12px;color:#758293;line-height:1.65;margin:0 0 22px}
       .ra-auth-field{display:grid;gap:7px;margin:14px 0}
-      .ra-auth-field[hidden]{display:none!important}
       .ra-auth-field label{font-size:11px;font-weight:700;color:#47576b}
       .ra-auth-field input{width:100%;height:46px;border:1px solid #dce4ed;border-radius:10px;padding:0 13px;outline:none;font:13px 'DM Sans',sans-serif;color:#1c2737;background:#fff}
       .ra-auth-field input:focus{border-color:#3984bd;box-shadow:0 0 0 3px rgba(57,132,189,.12)}
@@ -105,14 +110,13 @@
           <h2 id="raAuthTitle">Selamat datang kembali</h2>
           <p class="ra-auth-subtitle" id="raAuthSubtitle">Masuk untuk menyimpan riwayat tryout dan progres belajar di akunmu.</p>
           <form id="raAuthForm" autocomplete="on">
-            <div class="ra-auth-field" id="raAuthNameField" hidden><label for="raAuthFullName">Nama lengkap</label><input id="raAuthFullName" type="text" maxlength="100" autocomplete="name" placeholder="Nama sesuai identitas"></div>
             <div class="ra-auth-field"><label for="raAuthEmail">Email</label><input id="raAuthEmail" type="email" autocomplete="email" placeholder="nama@email.com" required></div>
             <div class="ra-auth-field"><label for="raAuthPassword">Kata sandi</label><input id="raAuthPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Minimal 6 karakter" required></div>
             <button class="ra-auth-btn primary ra-auth-submit" id="raAuthSubmit" type="submit">Masuk ke akun</button>
           </form>
           <p class="ra-auth-message" id="raAuthMessage" role="status" aria-live="polite"></p>
           <button class="ra-auth-toggle" type="button" id="raAuthToggle">Belum punya akun? Daftar sekarang</button>
-          <div class="ra-auth-note">Mode tamu tetap tersedia. Saat pertama kali masuk, riwayat yang tersimpan di perangkat ini akan digabungkan ke akunmu.</div>
+          <div class="ra-auth-note">Login atau buat akun gratis untuk membuka seluruh fitur RuangASN. Riwayat tryout dan progres belajarmu akan disinkronkan ke akun.</div>
         </section>
       `;
       document.body.appendChild(overlay);
@@ -128,10 +132,10 @@
     });
     $('#raAuthClose')?.addEventListener('click', closeModal);
     $('#raAuthOverlay')?.addEventListener('click', event => {
-      if (event.target === $('#raAuthOverlay')) closeModal();
+      if (event.target === $('#raAuthOverlay') && !document.body.classList.contains('ra-auth-required')) closeModal();
     });
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape') closeModal();
+      if (event.key === 'Escape' && !document.body.classList.contains('ra-auth-required')) closeModal();
     });
     $('#raAuthToggle')?.addEventListener('click', () => {
       authMode = authMode === 'login' ? 'register' : 'login';
@@ -144,6 +148,11 @@
     const overlay = $('#raAuthOverlay');
     if (!overlay) return;
     overlay.hidden = false;
+    if (document.body.classList.contains('ra-auth-required')) {
+      overlay.classList.add('ra-auth-gate');
+      const closeButton = $('#raAuthClose');
+      if (closeButton) closeButton.hidden = true;
+    }
     updateModalMode();
     const message = $('#raAuthMessage');
     if (!configured) {
@@ -160,7 +169,31 @@
 
   function closeModal() {
     const overlay = $('#raAuthOverlay');
-    if (overlay) overlay.hidden = true;
+    if (!overlay) return;
+    if (document.body.classList.contains('ra-auth-required') && !currentUser) return;
+    overlay.hidden = true;
+  }
+
+  function setAccessRequired(required, message = '') {
+    const overlay = $('#raAuthOverlay');
+    if (required) {
+      document.body.classList.add('ra-auth-required');
+      if (overlay) {
+        overlay.classList.add('ra-auth-gate');
+        overlay.hidden = false;
+      }
+      const closeButton = $('#raAuthClose');
+      if (closeButton) closeButton.hidden = true;
+      if (message) setMessage(message);
+    } else {
+      document.body.classList.remove('ra-auth-required');
+      if (overlay) {
+        overlay.classList.remove('ra-auth-gate');
+        overlay.hidden = true;
+      }
+      const closeButton = $('#raAuthClose');
+      if (closeButton) closeButton.hidden = false;
+    }
   }
 
   function updateModalMode() {
@@ -170,11 +203,7 @@
     const submit = $('#raAuthSubmit');
     const toggle = $('#raAuthToggle');
     const password = $('#raAuthPassword');
-    const nameField = $('#raAuthNameField');
-    const fullName = $('#raAuthFullName');
     if (!title || !subtitle || !submit || !toggle || !password) return;
-    if (nameField) nameField.hidden = !register;
-    if (fullName) fullName.required = register;
     title.textContent = register ? 'Buat akun RuangASN' : 'Selamat datang kembali';
     subtitle.textContent = register
       ? 'Daftar menggunakan email agar progres belajarmu tersimpan dan dapat dibuka dari perangkat lain.'
@@ -206,17 +235,11 @@
   async function submitAuthForm(event) {
     event.preventDefault();
     if (!client) {
-      setMessage('Supabase belum dikonfigurasi. Lengkapi supabase-config.js terlebih dahulu.', true);
+      setMessage('Layanan akun belum siap. Muat ulang halaman atau hubungi pengelola.', true);
       return;
     }
     const email = String($('#raAuthEmail')?.value || '').trim().toLowerCase();
     const password = String($('#raAuthPassword')?.value || '');
-    const fullName = String($('#raAuthFullName')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
-    if (authMode === 'register' && fullName.length < 2) {
-      setMessage('Masukkan nama lengkap minimal 2 karakter.', true);
-      $('#raAuthFullName')?.focus();
-      return;
-    }
     const submit = $('#raAuthSubmit');
     submit.disabled = true;
     submit.textContent = authMode === 'register' ? 'Membuat akun…' : 'Memeriksa akun…';
@@ -227,35 +250,41 @@
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: {
-            data: { full_name: fullName },
-            emailRedirectTo: `${window.location.origin}${window.location.pathname}`
-          }
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
         });
         if (error) throw error;
-        localStorage.setItem(CERTIFICATE_NAME_KEY, fullName);
         if (data.session?.user) {
           currentUser = data.session.user;
-          localStorage.setItem(CERTIFICATE_NAME_KEY, currentUser.user_metadata?.full_name || fullName);
-          await hydrateUserProgress(currentUser);
+          try {
+            await hydrateUserProgress(currentUser);
+          } catch (syncError) {
+            readyToSync = false;
+            console.error('[RuangASN first sync]', syncError);
+            notify('Akun berhasil dibuat, tetapi sinkronisasi cloud belum siap. Fitur tetap dapat digunakan.', true);
+          }
           updateAccountUI();
+          setAccessRequired(false);
           closeModal();
-          notify('Akun berhasil dibuat. Riwayatmu mulai tersimpan di cloud.');
+          notify('Akun berhasil dibuat. Selamat datang di RuangASN.');
         } else {
-          setMessage('Pendaftaran berhasil. Buka email untuk verifikasi akun, lalu kembali ke RuangASN dan masuk.');
+          setMessage('Pendaftaran berhasil. Buka email untuk verifikasi akun. Setelah verifikasi, kembali ke sini dan masuk untuk membuka RuangASN.');
         }
       } else {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
         currentUser = data.user || data.session?.user || null;
         if (!currentUser) throw new Error('Sesi login tidak ditemukan. Silakan coba lagi.');
-        const savedProfileName = String(currentUser.user_metadata?.full_name || currentUser.user_metadata?.name || '').trim();
-        if (savedProfileName) localStorage.setItem(CERTIFICATE_NAME_KEY, savedProfileName);
-        else localStorage.removeItem(CERTIFICATE_NAME_KEY);
-        await hydrateUserProgress(currentUser);
+        try {
+          await hydrateUserProgress(currentUser);
+        } catch (syncError) {
+          readyToSync = false;
+          console.error('[RuangASN restore]', syncError);
+          notify('Login berhasil, tetapi sinkronisasi riwayat cloud gagal. Fitur tetap dapat digunakan di perangkat ini.', true);
+        }
         updateAccountUI();
+        setAccessRequired(false);
         closeModal();
-        notify('Berhasil masuk. Riwayat RuangASN telah disinkronkan.');
+        notify('Berhasil masuk. Selamat belajar di RuangASN.');
       }
     } catch (error) {
       setMessage(friendlyError(error), true);
@@ -405,8 +434,7 @@
     const label = $('#raAuthUserLabel');
     if (!button || !label) return;
     if (currentUser) {
-      const displayName = String(currentUser.user_metadata?.full_name || '').trim();
-      label.textContent = displayName || currentUser.email || 'Akun aktif';
+      label.textContent = currentUser.email || 'Akun aktif';
       label.title = currentUser.email || 'Akun aktif';
       button.textContent = 'Keluar';
       button.classList.remove('primary');
@@ -431,7 +459,7 @@
       window.clearTimeout(saveTimer);
       localStorage.removeItem(STORE_KEY);
       localStorage.removeItem(OWNER_KEY);
-      localStorage.removeItem(CERTIFICATE_NAME_KEY);
+      setAccessRequired(true, 'Kamu sudah keluar. Masuk kembali atau buat akun untuk membuka seluruh fitur RuangASN.');
       window.location.reload();
     } catch (error) {
       notify(`Belum berhasil keluar: ${friendlyError(error)}`, true);
@@ -439,35 +467,25 @@
     }
   }
 
-  async function saveFullName(name) {
-    const cleanName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
-    if (cleanName.length < 2) throw new Error('Nama lengkap minimal 2 karakter.');
-    localStorage.setItem(CERTIFICATE_NAME_KEY, cleanName);
-    if (!client || !currentUser) return { savedLocally: true, savedToAccount: false, fullName: cleanName };
-    const { data, error } = await client.auth.updateUser({
-      data: { ...(currentUser.user_metadata || {}), full_name: cleanName }
-    });
-    if (error) throw error;
-    currentUser = data.user || currentUser;
-    return { savedLocally: true, savedToAccount: true, fullName: cleanName };
-  }
-
-  window.RUANGASN_AUTH = {
-    getUser: () => currentUser,
-    getFullName: () => String(currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || localStorage.getItem(CERTIFICATE_NAME_KEY) || '').trim(),
-    saveFullName
-  };
-
   async function init() {
     buildUI();
     updateAccountUI();
+    setAccessRequired(true, 'Memeriksa sesi akun…');
 
     if (!configured) {
       console.warn('[RuangASN] Supabase belum dikonfigurasi. Isi supabase-config.js untuk mengaktifkan login.');
+      openModal();
+      setMessage('Login wajib belum dapat digunakan karena konfigurasi Supabase belum lengkap. Hubungi pengelola.', true);
+      $('#raAuthSubmit').disabled = true;
+      $('#raAuthToggle').disabled = true;
       return;
     }
     if (!window.supabase?.createClient) {
       console.error('[RuangASN] Supabase JS belum termuat.');
+      openModal();
+      setMessage('Layanan autentikasi gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.', true);
+      $('#raAuthSubmit').disabled = true;
+      $('#raAuthToggle').disabled = true;
       return;
     }
 
@@ -479,19 +497,28 @@
     const { data, error } = await client.auth.getSession();
     if (error) {
       console.error('[RuangASN auth]', error);
-      notify('Tidak dapat memeriksa sesi akun. Mode tamu tetap dapat digunakan.', true);
+      openModal();
+      setMessage('Tidak dapat memeriksa sesi akun. Periksa koneksi, lalu coba muat ulang halaman.', true);
       return;
     }
+
     if (data?.session?.user) {
       currentUser = data.session.user;
       try {
         await hydrateUserProgress(currentUser);
       } catch (syncError) {
         readyToSync = false;
-        updateAccountUI();
         console.error('[RuangASN restore]', syncError);
-        notify('Login terdeteksi, tetapi riwayat cloud gagal dimuat. Periksa konfigurasi database dan RLS.', true);
+        notify('Login berhasil, tetapi riwayat cloud gagal dimuat. Fitur tetap dapat digunakan; sinkronisasi perlu diperiksa.', true);
       }
+      updateAccountUI();
+      setAccessRequired(false);
+    } else {
+      currentUser = null;
+      readyToSync = false;
+      updateAccountUI();
+      openModal();
+      setMessage('Masuk atau buat akun gratis untuk membuka seluruh halaman dan fitur RuangASN.');
     }
 
     client.auth.onAuthStateChange((_event, session) => {
@@ -502,6 +529,7 @@
         currentUser = null;
         readyToSync = false;
         updateAccountUI();
+        setAccessRequired(true, 'Sesi akun berakhir. Masuk kembali untuk melanjutkan belajar.');
       }
     });
     updateAccountUI();

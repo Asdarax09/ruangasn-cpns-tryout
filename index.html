@@ -9,9 +9,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=pns-hero-polish-20261210c">
+  <link rel="stylesheet" href="styles.css?v=pns-hero-fit-20261210b">
+  <style id="ruangasn-auth-gate-first-paint">
+    /* Hide all learning pages until Supabase confirms an authenticated session. */
+    body.ra-auth-required .app-shell { display: none !important; }
+    body.ra-auth-required { min-height: 100vh; background: #eef4fa; }
+  </style>
 </head>
-<body>
+<body class="ra-auth-required">
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#home" aria-label="RuangASN beranda" style="display:block;width:100%;max-width:100%;min-width:0;height:100px;flex:0 0 100px;padding:0 7px 22px;margin:0;overflow:hidden;box-sizing:border-box;">
@@ -67,6 +72,7 @@
             <div class="hero-art" aria-hidden="true">
               <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
               <div class="floating-card card-score"><span class="mini-label">TARGET SKOR</span><strong>450<span>/550</span></strong><div class="mini-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              <div class="floating-card card-check"><span class="check-icon">✓</span><div><strong>Terus berkembang</strong><small>Progres dimulai dari sini</small></div></div>
               <div class="hero-orb"><div class="orb-inner"></div></div><img class="hero-pns-image" src="assets/hero-pns-kopri.webp" alt="Tiga aparatur sipil negara mengenakan batik KORPRI">
               <div class="hero-spark spark-a">✦</div><div class="hero-spark spark-b">✧</div>
             </div>
@@ -157,9 +163,9 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="questions.js?v=2.0"></script>
-  <script src="app.js?v=certificate-korpri-name-20261210"></script>
+  <script src="app.js?v=certificate-sidebar-fix-20261210"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=1"></script>
-    <script src="auth.js?v=profile-fullname-20261210"></script>
+    <script src="auth.js?v=required-login-20261210"></script>
 </body>
 </html>
