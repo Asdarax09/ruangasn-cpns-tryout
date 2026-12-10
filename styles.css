@@ -2696,3 +2696,61 @@ body::before {
     background: rgba(255,255,255,.94);
   }
 }
+
+
+/* RuangASN UI fix — closeable off-canvas sidebar on mobile and zoomed desktop */
+.sidebar-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+}
+.sidebar-menu-head .side-label {
+  padding-bottom: 12px;
+}
+.sidebar-close {
+  display: none;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  margin: -4px 1px 8px auto;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 10px;
+  background: rgba(255,255,255,.10);
+  color: #fff;
+  font: 400 25px/1 'DM Sans',sans-serif;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sidebar-close:hover,
+.sidebar-close:focus-visible {
+  background: rgba(255,255,255,.20);
+  outline: 2px solid rgba(255,255,255,.35);
+  outline-offset: 2px;
+}
+.sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(8,20,36,.52);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (max-width: 820px) {
+  .sidebar {
+    z-index: 21;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-top: 20px;
+  }
+  .sidebar-close { display: inline-flex; }
+  body.sidebar-open { overflow: hidden; }
+  body.sidebar-open .sidebar-backdrop { display: block; }
+}

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=practice-timer-1.1">
+  <link rel="stylesheet" href="styles.css?v=certificate-sidebar-fix-20261210">
 </head>
 <body>
   <div class="app-shell">
@@ -19,7 +19,10 @@
           <img class="brand-logo" src="assets/logo-ruangasn.webp" alt="Logo RuangASN dengan ilustrasi tiga figur lulusan" style="display:block;width:100%;max-width:202px;height:64px;min-width:0;min-height:0;max-height:64px;object-fit:contain;object-position:center;flex:0 1 auto;">
         </span>
       </a>
-      <div class="side-label">MENU UTAMA</div>
+      <div class="sidebar-menu-head">
+        <div class="side-label">MENU UTAMA</div>
+        <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Tutup menu" title="Tutup menu">×</button>
+      </div>
       <nav class="side-nav" aria-label="Navigasi utama">
         <button class="nav-item active" data-page="home"><span class="nav-icon">⌂</span> Beranda</button>
         <button class="nav-item" data-page="materi"><span class="nav-icon">▤</span> Materi SKD</button>
@@ -36,11 +39,12 @@
       </div>
       <div class="sidebar-bottom"><span class="status-dot"></span> Mode belajar aktif <span class="version">v1.0</span></div>
     </aside>
+    <button type="button" class="sidebar-backdrop" id="sidebarBackdrop" aria-label="Tutup menu" aria-hidden="true" tabindex="-1"></button>
 
     <main class="main-area">
       <header class="topbar">
         <div class="topbar-left">
-          <button class="mobile-menu" id="mobileMenu" aria-label="Buka menu">☰</button>
+          <button class="mobile-menu" id="mobileMenu" aria-label="Buka menu" aria-expanded="false">☰</button>
           <div><div class="eyebrow" id="todayLabel">PERSIAPAN SELEKSI</div><div class="top-title" id="pageHeading">Beranda</div></div>
         </div>
         <div class="topbar-right">
@@ -154,7 +158,7 @@
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="questions.js?v=2.0"></script>
-  <script src="app.js?v=figural-visual-20261209"></script>
+  <script src="app.js?v=certificate-sidebar-fix-20261210"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js?v=1"></script>
     <script src="auth.js?v=2"></script>
