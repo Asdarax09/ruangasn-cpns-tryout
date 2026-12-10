@@ -903,6 +903,7 @@
       .ra-cert-logo{display:block;width:clamp(112px,15vw,168px);height:52px;object-fit:contain;object-position:center;margin:0 auto 5px}
       .ra-cert-issued-label{font:800 9px Arial,sans-serif;letter-spacing:.19em;color:#607993;margin:11px 0 6px}
       .ra-cert-participant-name{display:inline-block;max-width:92%;min-width:min(340px,75%);margin:0 0 9px;padding:0 12px 7px;border-bottom:1px solid rgba(166,132,66,.62);color:#173d61;font:700 clamp(20px,2.6vw,29px)/1.18 Georgia,serif;overflow-wrap:anywhere}
+      .ra-cert-avatar{display:block;width:clamp(48px,5.3vw,66px);height:clamp(48px,5.3vw,66px);margin:5px auto 7px;border-radius:50%;object-fit:cover;border:3px solid #fff;outline:1px solid rgba(35,91,132,.32);box-shadow:0 3px 12px rgba(24,55,82,.16);-webkit-print-color-adjust:exact;print-color-adjust:exact}.ra-cert-avatar[hidden]{display:none!important}.ra-cert-username{font:700 9px Arial,sans-serif;letter-spacing:.08em;color:#68819a;margin:-3px 0 8px}
       .ra-certificate-sheet.is-landscape{width:min(920px,calc(100vw - 90px));aspect-ratio:297/210}
       .ra-certificate-sheet.is-portrait{width:min(620px,calc(100vw - 58px));aspect-ratio:210/297;padding:clamp(24px,4vw,48px)}
       .ra-cert-brand{font:800 12px Arial,sans-serif;letter-spacing:4px;color:#2677ad;margin-bottom:13px}
@@ -958,9 +959,12 @@
         body.ra-print-certificate .ra-cert-logo{width:42mm!important;height:14mm!important;object-fit:contain!important;margin:0 auto 1mm!important}
         body.ra-print-certificate .ra-cert-issued-label{font-size:8pt!important;margin:3mm 0 1.5mm!important}
         body.ra-print-certificate .ra-cert-participant-name{font-size:21pt!important;line-height:1.15!important;min-width:70%!important;max-width:92%!important;margin:0 0 2mm!important;padding:0 4mm 1.5mm!important}
+        body.ra-print-certificate .ra-cert-avatar{width:18mm!important;height:18mm!important;margin:1mm auto 1.5mm!important;border-width:1mm!important}
+        body.ra-print-certificate .ra-cert-username{font-size:7pt!important;margin:-.5mm 0 2mm!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-logo{width:39mm!important;height:13mm!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-issued-label{margin:3mm 0 1.5mm!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-participant-name{font-size:18pt!important;margin-bottom:1.5mm!important}
+        body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-avatar{width:16mm!important;height:16mm!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-title{font-size:24pt!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-divider{margin:10mm 0!important}
         body.ra-print-certificate .ra-certificate-sheet.is-portrait .ra-cert-score{font-size:53pt!important;margin:9mm 0!important}
@@ -991,12 +995,8 @@
     document.getElementById('raCertificatePrint')?.remove();
   }
 
-  const CERTIFICATE_NAME_KEY = 'ruangasn_certificate_name_v1';
-
   function getCertificateParticipantName() {
-    const accountName = window.RUANGASN_AUTH?.getFullName?.();
-    const localName = localStorage.getItem(CERTIFICATE_NAME_KEY);
-    return String(accountName || localName || '').trim().replace(/\s+/g, ' ');
+    return String(window.RUANGASN_AUTH?.getFullName?.() || '').trim().replace(/\s+/g, ' ');
   }
 
   async function saveCertificateParticipantName(name, quiet = false) {
@@ -1005,18 +1005,18 @@
       showToast('Isi nama lengkap peserta terlebih dahulu.');
       return false;
     }
-    localStorage.setItem(CERTIFICATE_NAME_KEY, cleanName);
     try {
-      if (window.RUANGASN_AUTH?.saveFullName) {
-        const result = await window.RUANGASN_AUTH.saveFullName(cleanName);
-        if (!quiet) showToast(result?.savedToAccount ? 'Nama sertifikat tersimpan di akun RuangASN.' : 'Nama sertifikat tersimpan di perangkat ini.');
-      } else if (!quiet) {
-        showToast('Nama sertifikat tersimpan di perangkat ini.');
-      }
-      return true;
+      if (!window.RUANGASN_AUTH?.saveFullName) throw new Error('Layanan profil akun belum siap. Muat ulang halaman.');
+      const result = await window.RUANGASN_AUTH.saveFullName(cleanName);
+      const nameNode = document.getElementById('raCertParticipantName');
+      if (nameNode) nameNode.textContent = cleanName;
+      const input = document.getElementById('raCertificateParticipantName');
+      if (input) input.value = cleanName;
+      if (!quiet) showToast(result?.savedToAccount ? 'Nama sertifikat tersimpan pada profil akun.' : 'Nama belum tersimpan pada akun.');
+      return Boolean(result?.savedToAccount);
     } catch (error) {
       console.warn('[RuangASN certificate name]', error);
-      if (!quiet) showToast('Nama disimpan di perangkat, tetapi belum tersimpan ke akun. Periksa koneksi.');
+      if (!quiet) showToast(error?.message || 'Nama belum dapat disimpan. Periksa koneksi dan profil akun.');
       return false;
     }
   }
@@ -1031,8 +1031,7 @@
       nameInput?.focus();
       return;
     }
-    // Simpan lokal seketika dan sinkronkan metadata akun tanpa menghambat dialog cetak.
-    localStorage.setItem(CERTIFICATE_NAME_KEY, participantName);
+    // Sinkronkan nama sertifikat ke profil akun sebelum/selama dialog cetak.
     saveCertificateParticipantName(participantName, true);
     const orientation = overlay.dataset.orientation === 'portrait' ? 'portrait' : 'landscape';
     let pageRule = document.getElementById('raCertificatePageRule');
@@ -1046,9 +1045,15 @@
     window.print();
   }
 
-  function openResultCertificate(result) {
+  async function openResultCertificate(result) {
     ensureResultDashboardStyles();
     closeResultCertificate();
+    let profile = null;
+    try { profile = await window.RUANGASN_AUTH?.getProfileForCertificate?.(); }
+    catch (error) { console.warn('[RuangASN certificate profile]', error); }
+    const participantName = String(profile?.full_name || getCertificateParticipantName() || '').trim();
+    const participantUsername = String(profile?.username || '').trim();
+    const avatarUrl = String(profile?.avatar_url || '').trim();
     const node = document.createElement('section');
     node.id = 'raCertificatePrint';
     node.className = 'ra-cert-overlay';
@@ -1067,7 +1072,7 @@
           </div>
           <label class="ra-cert-name-control" for="raCertificateParticipantName">
             <span>Nama peserta pada sertifikat</span>
-            <input id="raCertificateParticipantName" type="text" maxlength="100" autocomplete="name" placeholder="Masukkan nama lengkap" value="${escapeHtml(getCertificateParticipantName())}">
+            <input id="raCertificateParticipantName" type="text" maxlength="100" autocomplete="name" placeholder="Masukkan nama lengkap" value="${escapeHtml(participantName)}">
           </label>
           <div class="ra-cert-toolbar-actions">
             <button type="button" class="ra-cert-tool-btn save-name" data-cert-action="save-name">Simpan nama</button>
@@ -1088,7 +1093,9 @@
               <div class="ra-cert-subtitle">TES SELEKSI KOMPETENSI DASAR CPNS</div>
               <div class="ra-cert-divider"></div>
               <div class="ra-cert-issued-label">DIBERIKAN KEPADA</div>
-              <h2 class="ra-cert-participant-name" id="raCertParticipantName">${escapeHtml(getCertificateParticipantName() || 'NAMA PESERTA')}</h2>
+              <img class="ra-cert-avatar" id="raCertAvatar" src="${escapeHtml(avatarUrl)}" alt="Foto profil peserta" ${avatarUrl ? '' : 'hidden'}>
+              <h2 class="ra-cert-participant-name" id="raCertParticipantName">${escapeHtml(participantName || 'LENGKAPI NAMA PROFIL')}</h2>
+              <div class="ra-cert-username" id="raCertUsername" ${participantUsername ? '' : 'hidden'}>${participantUsername ? '@' + escapeHtml(participantUsername) : ''}</div>
               <p class="ra-cert-message">Telah menyelesaikan simulasi CAT SKD CPNS dengan hasil</p>
             <div class="ra-cert-score">${result.total}<small> / 550</small></div>
             <div class="ra-cert-status" style="color:${pass ? '#18835e' : '#b65a4f'}">${pass ? 'MEMENUHI SELURUH AMBANG BATAS SIMULASI' : 'BELUM MEMENUHI SELURUH AMBANG BATAS'}</div>
@@ -1107,6 +1114,8 @@
     document.body.appendChild(node);
     const participantInput = node.querySelector('#raCertificateParticipantName');
     const participantPreview = node.querySelector('#raCertParticipantName');
+    const participantAvatar = node.querySelector('#raCertAvatar');
+    participantAvatar?.addEventListener('error', () => { participantAvatar.hidden = true; });
     participantInput?.addEventListener('input', () => {
       if (participantPreview) participantPreview.textContent = participantInput.value.trim() || 'NAMA PESERTA';
     });
@@ -1252,7 +1261,7 @@
     if (resultAction) {
       const action = resultAction.dataset.resultAction;
       if (action === 'review') { renderFullReview(); return; }
-      if (action === 'certificate' && state.lastResult) { openResultCertificate(state.lastResult); return; }
+      if (action === 'certificate' && state.lastResult) { openResultCertificate(state.lastResult).catch(error => showToast(error?.message || 'Sertifikat belum dapat dibuka.')); return; }
       if (action === 'share' && state.lastResult) { shareResult(state.lastResult); return; }
       if (action === 'retry') { go('tryout'); return; }
       if (action === 'analysis') { $('#raResultAnalysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

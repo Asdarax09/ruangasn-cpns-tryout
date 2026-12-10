@@ -15,6 +15,8 @@
   const IDLE_CHECK_INTERVAL_MS = 10 * 1000;
   const CLOUD_POLL_INTERVAL_MS = 15 * 1000;
   const TABLE = 'ruangasn_user_progress';
+  const PROFILE_TABLE = 'ruangasn_profiles';
+  const AVATAR_BUCKET = 'ruangasn-avatars';
   const config = window.RUANGASN_SUPABASE_CONFIG || {};
   const configured = Boolean(config.url && config.anonKey &&
     !String(config.url).includes('YOUR_PROJECT') &&
@@ -34,6 +36,10 @@
   let sessionSignOutBusy = false;
   let lastActivityWrite = 0;
   let activityTrackingInstalled = false;
+  let activeProfile = null;
+  let pendingAvatarFile = null;
+  let pendingAvatarPreviewUrl = null;
+  let profileSaveBusy = false;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const safeParse = (raw, fallback = {}) => {
@@ -130,8 +136,55 @@
     });
   }
 
+  function addProfileStyles() {
+    if ($('#ruangasn-profile-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'ruangasn-profile-styles';
+    style.textContent = `
+      .ra-auth-controls{flex-wrap:wrap;justify-content:flex-end}
+      .ra-profile-open{display:inline-flex;align-items:center;gap:7px}
+      .ra-profile-nav-avatar{width:25px;height:25px;flex:0 0 25px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#e8f2fb;color:#175b8d;font-size:11px;font-weight:900}
+      .ra-profile-nav-avatar img{width:100%;height:100%;object-fit:cover}
+      .ra-profile-overlay{position:fixed;inset:0;z-index:3500;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,27,46,.58);backdrop-filter:blur(8px);overflow-y:auto}
+      .ra-profile-overlay[hidden]{display:none!important}
+      .ra-profile-card{width:min(100%,620px);max-height:calc(100dvh - 32px);overflow:auto;background:#fff;border:1px solid #e2eaf2;border-radius:22px;box-shadow:0 28px 90px rgba(5,25,46,.25);padding:25px;color:#1d3046}
+      .ra-profile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
+      .ra-profile-kicker{font:800 9px 'Manrope',sans-serif;letter-spacing:1.8px;color:#2874a9;text-transform:uppercase;margin-bottom:7px}
+      .ra-profile-head h2{font:800 23px/1.2 'Manrope',sans-serif;letter-spacing:-.5px;margin:0 0 6px;color:#172b42}
+      .ra-profile-head p{font-size:11px;line-height:1.6;color:#75869a;margin:0}
+      .ra-profile-close{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:10px;background:#f0f4f8;color:#52657a;font-size:23px;cursor:pointer}
+      .ra-profile-avatar-row{display:flex;align-items:center;gap:16px;padding:15px;background:#f4f8fc;border:1px solid #e7eef5;border-radius:15px;margin-bottom:18px}
+      .ra-profile-avatar{width:82px;height:82px;flex:0 0 82px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#e7f2fb,#d4e5f4);border:3px solid #fff;box-shadow:0 3px 12px rgba(20,64,99,.12);color:#1b5e90;font:800 25px 'Manrope',sans-serif}
+      .ra-profile-avatar img{width:100%;height:100%;object-fit:cover}
+      .ra-profile-avatar-copy{display:grid;gap:6px;min-width:0}
+      .ra-profile-avatar-copy strong{font-size:12px;color:#233c57}
+      .ra-profile-avatar-copy small{font-size:10px;line-height:1.55;color:#8090a2}
+      .ra-profile-upload{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;border:1px solid #cdddea;background:#fff;color:#195d8d;border-radius:9px;padding:8px 11px;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+      .ra-profile-file{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+      .ra-profile-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+      .ra-profile-field{display:grid;gap:7px;margin:0 0 13px;min-width:0}
+      .ra-profile-field.full{grid-column:1/-1}
+      .ra-profile-field label{font-size:11px;font-weight:800;color:#40566d}
+      .ra-profile-field input{width:100%;height:44px;box-sizing:border-box;border:1px solid #d9e3ec;border-radius:10px;padding:0 12px;background:#fbfdff;color:#1e3046;outline:none;font:12px 'DM Sans',sans-serif}
+      .ra-profile-field input:focus{border-color:#4388b9;box-shadow:0 0 0 3px rgba(67,136,185,.12);background:#fff}
+      .ra-profile-help{font-size:9px;line-height:1.55;color:#8493a3}
+      .ra-profile-guide{margin:4px 0 15px;padding:13px 14px;border:1px solid #e2edf5;border-radius:12px;background:#f6faff;color:#62758a}
+      .ra-profile-guide summary{cursor:pointer;color:#285a80;font-size:11px;font-weight:800}
+      .ra-profile-guide ol{padding-left:18px;margin:10px 0 0;font-size:10px;line-height:1.75}
+      .ra-profile-message{min-height:18px;margin:0 0 10px;font-size:10px;line-height:1.55;color:#277452}
+      .ra-profile-message.error{color:#b42332}
+      .ra-profile-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+      .ra-profile-save{min-height:42px;padding:0 18px;border:1px solid #15598f;border-radius:10px;background:#15598f;color:#fff;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
+      .ra-profile-save:disabled{opacity:.55;cursor:wait}
+      .ra-profile-cancel{min-height:42px;padding:0 15px;border:1px solid #dce5ee;border-radius:10px;background:#fff;color:#53677d;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+      @media(max-width:620px){.ra-profile-overlay{padding:10px}.ra-profile-card{max-height:calc(100dvh - 20px);padding:19px 16px;border-radius:18px}.ra-profile-head h2{font-size:21px}.ra-profile-fields{grid-template-columns:1fr}.ra-profile-field.full{grid-column:auto}.ra-profile-avatar{width:70px;height:70px;flex-basis:70px}.ra-profile-avatar-row{padding:12px;gap:12px}.ra-profile-open{padding:8px 9px}.ra-auth-user{display:none}}
+    `;
+    document.head.appendChild(style);
+  }
+
   function buildUI() {
     addStyles();
+    addProfileStyles();
     const topbarRight = $('.topbar-right');
     if (topbarRight && !$('#raAuthControls')) {
       const existingAvatar = $('.avatar', topbarRight);
@@ -140,6 +193,7 @@
       controls.id = 'raAuthControls';
       controls.innerHTML = `
         <span class="ra-auth-user" id="raAuthUserLabel" aria-live="polite">Mode tamu</span>
+        <button class="ra-auth-btn ra-profile-open" type="button" id="raProfileOpen" hidden><span class="ra-profile-nav-avatar" id="raProfileNavAvatar">U</span><span>Profil</span></button>
         <button class="ra-auth-btn primary" type="button" id="raAuthOpen">Masuk</button>
       `;
       if (existingAvatar) topbarRight.insertBefore(controls, existingAvatar);
@@ -162,6 +216,10 @@
           <h2 id="raAuthTitle">Selamat datang kembali</h2>
           <p class="ra-auth-subtitle" id="raAuthSubtitle">Masuk untuk membuka materi, latihan, tryout, serta menyimpan riwayat belajarmu.</p>
           <form id="raAuthForm" autocomplete="on">
+            <div class="ra-auth-field" id="raAuthFullNameField" hidden>
+              <label for="raAuthFullName">Nama lengkap (untuk sertifikat)</label>
+              <input id="raAuthFullName" type="text" maxlength="100" autocomplete="name" placeholder="Nama sesuai identitas">
+            </div>
             <div class="ra-auth-field" id="raAuthEmailField">
               <label for="raAuthEmail">Email</label>
               <input id="raAuthEmail" type="email" autocomplete="email" placeholder="nama@email.com" required>
@@ -191,6 +249,49 @@
         </section>
       `;
       document.body.appendChild(overlay);
+    }
+
+    if (!$('#raProfileOverlay')) {
+      const profileOverlay = document.createElement('div');
+      profileOverlay.className = 'ra-profile-overlay';
+      profileOverlay.id = 'raProfileOverlay';
+      profileOverlay.hidden = true;
+      profileOverlay.innerHTML = `
+        <section class="ra-profile-card" role="dialog" aria-modal="true" aria-labelledby="raProfileTitle">
+          <header class="ra-profile-head">
+            <div><div class="ra-profile-kicker">RUANGASN · AKUN SAYA</div><h2 id="raProfileTitle">Profil pengguna</h2><p>Kelola identitas akun. Nama lengkap dan foto akan digunakan pada sertifikat simulasi.</p></div>
+            <button class="ra-profile-close" type="button" id="raProfileClose" aria-label="Tutup profil">×</button>
+          </header>
+          <form id="raProfileForm">
+            <div class="ra-profile-avatar-row">
+              <div class="ra-profile-avatar" id="raProfileAvatarPreview">U</div>
+              <div class="ra-profile-avatar-copy">
+                <strong>Foto profil</strong>
+                <small>Gunakan foto wajah yang jelas. Format JPG, PNG, atau WebP; maksimal 2 MB.</small>
+                <label class="ra-profile-upload" for="raProfileAvatarFile">Pilih foto</label>
+                <input class="ra-profile-file" id="raProfileAvatarFile" type="file" accept="image/jpeg,image/png,image/webp">
+              </div>
+            </div>
+            <div class="ra-profile-fields">
+              <div class="ra-profile-field full"><label for="raProfileFullName">Nama lengkap</label><input id="raProfileFullName" type="text" maxlength="100" autocomplete="name" placeholder="Nama yang akan dicetak pada sertifikat" required><small class="ra-profile-help">Gunakan nama lengkap sesuai identitas. Nama ini akan otomatis tampil pada sertifikat.</small></div>
+              <div class="ra-profile-field full"><label for="raProfileUsername">Username</label><input id="raProfileUsername" type="text" maxlength="20" minlength="3" autocomplete="username" placeholder="contoh: asdar_2026" required><small class="ra-profile-help">3–20 karakter, huruf kecil, angka, dan garis bawah (_). Username akan tampil sebagai identitas kecil pada sertifikat.</small></div>
+            </div>
+            <details class="ra-profile-guide" open>
+              <summary>Panduan mengatur profil</summary>
+              <ol>
+                <li>Klik <b>Pilih foto</b>, lalu pilih foto diri dari HP atau komputer.</li>
+                <li>Isi <b>Nama lengkap</b>. Inilah nama utama yang dicetak pada sertifikat.</li>
+                <li>Buat <b>Username</b> unik tanpa spasi. Contoh: <b>asn_muda2026</b>.</li>
+                <li>Klik <b>Simpan perubahan</b>. Profil tersimpan pada akun dan dapat digunakan di perangkat lain.</li>
+                <li>Untuk mengganti foto atau nama, buka menu <b>Profil</b> lagi dan simpan perubahan baru.</li>
+              </ol>
+            </details>
+            <p class="ra-profile-message" id="raProfileMessage" role="status" aria-live="polite"></p>
+            <div class="ra-profile-actions"><button class="ra-profile-cancel" type="button" id="raProfileCancel">Tutup</button><button class="ra-profile-save" type="submit" id="raProfileSave">Simpan perubahan</button></div>
+          </form>
+        </section>
+      `;
+      document.body.appendChild(profileOverlay);
     }
 
     bindPasswordToggle('raAuthTogglePassword', 'raAuthPassword');
@@ -223,6 +324,17 @@
       $('#raAuthEmail')?.focus();
     });
     $('#raAuthForm')?.addEventListener('submit', submitAuthForm);
+    $('#raProfileOpen')?.addEventListener('click', openProfileModal);
+    $('#raProfileClose')?.addEventListener('click', closeProfileModal);
+    $('#raProfileCancel')?.addEventListener('click', closeProfileModal);
+    $('#raProfileOverlay')?.addEventListener('click', event => {
+      if (event.target === $('#raProfileOverlay')) closeProfileModal();
+    });
+    $('#raProfileForm')?.addEventListener('submit', saveProfileForm);
+    $('#raProfileAvatarFile')?.addEventListener('change', handleAvatarSelection);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeProfileModal();
+    });
   }
 
   function openModal() {
@@ -291,6 +403,8 @@
     const subtitle = $('#raAuthSubtitle');
     const submit = $('#raAuthSubmit');
     const toggle = $('#raAuthToggle');
+    const fullNameField = $('#raAuthFullNameField');
+    const fullNameInput = $('#raAuthFullName');
     const emailField = $('#raAuthEmailField');
     const passwordField = $('#raAuthPasswordField');
     const confirmField = $('#raAuthConfirmPasswordField');
@@ -313,6 +427,8 @@
       : forgot ? 'Kirim tautan pemulihan'
       : register ? 'Daftar akun' : 'Masuk ke akun';
 
+    if (fullNameField) fullNameField.hidden = !register;
+    if (fullNameInput) fullNameInput.required = register;
     if (emailField) emailField.hidden = recovery;
     if (email) email.required = !recovery;
     if (passwordField) passwordField.hidden = forgot;
@@ -362,6 +478,7 @@
     const email = String($('#raAuthEmail')?.value || '').trim().toLowerCase();
     const password = String($('#raAuthPassword')?.value || '');
     const confirmPassword = String($('#raAuthConfirmPassword')?.value || '');
+    const fullName = String($('#raAuthFullName')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
     const submit = $('#raAuthSubmit');
     const modeAtSubmit = authMode;
     submit.disabled = true;
@@ -392,6 +509,7 @@
             readyToSync = false;
             console.error('[RuangASN recovery sync]', syncError);
           }
+          try { await loadUserProfile(); } catch (profileError) { console.warn('[RuangASN profile]', profileError); }
           updateAccountUI();
           startSessionMonitors(true);
         }
@@ -404,10 +522,11 @@
       }
 
       if (modeAtSubmit === 'register') {
+        if (fullName.length < 2) throw new Error('Masukkan nama lengkap minimal 2 karakter.');
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+          options: { data: { full_name: fullName }, emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
         });
         if (error) throw error;
         // Tandai ID akun yang benar-benar baru dibuat. Saat sesi tersedia sekarang
@@ -424,6 +543,7 @@
             console.error('[RuangASN first sync]', syncError);
             notify('Akun berhasil dibuat, tetapi sinkronisasi cloud belum siap. Fitur tetap dapat digunakan.', true);
           }
+          try { await loadUserProfile(); } catch (profileError) { console.warn('[RuangASN profile]', profileError); }
           updateAccountUI();
           startSessionMonitors(true);
           setAuthChecking(false);
@@ -445,6 +565,7 @@
           console.error('[RuangASN restore]', syncError);
           notify('Login berhasil, tetapi sinkronisasi riwayat cloud gagal. Fitur tetap dapat digunakan di perangkat ini.', true);
         }
+        try { await loadUserProfile(); } catch (profileError) { console.warn('[RuangASN profile]', profileError); }
         updateAccountUI();
         startSessionMonitors(true);
         setAuthChecking(false);
@@ -807,6 +928,7 @@
   async function finalizeSignOut(message) {
     const oldUserId = currentUser?.id ? String(currentUser.id) : null;
     currentUser = null;
+    activeProfile = null;
     readyToSync = false;
     syncAgain = false;
     window.clearTimeout(saveTimer);
@@ -878,22 +1000,311 @@
     window.addEventListener('online', () => pullCloudProgress());
   }
 
+  function suggestedUsername(userId) {
+    return `asn${String(userId || '').replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase()}`;
+  }
+
+  function profileMessage(message, isError = false) {
+    const el = $('#raProfileMessage');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.toggle('error', Boolean(isError));
+  }
+
+  function initialsForProfile(name) {
+    const clean = String(name || '').trim();
+    if (!clean) return 'U';
+    return clean.split(/\s+/).slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase();
+  }
+
+  async function signedAvatarUrl(path) {
+    if (!client || !path) return '';
+    const { data, error } = await client.storage.from(AVATAR_BUCKET).createSignedUrl(path, 3600);
+    if (error) throw error;
+    return data?.signedUrl || '';
+  }
+
+  async function loadUserProfile() {
+    if (!client || !currentUser?.id) return null;
+    const userId = String(currentUser.id);
+    const { data, error } = await client.from(PROFILE_TABLE)
+      .select('user_id, full_name, username, avatar_path, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!currentUser || String(currentUser.id) !== userId) return null;
+
+    const meta = currentUser.user_metadata || {};
+    const fullName = String(data?.full_name || meta.full_name || meta.name || '').trim();
+    const username = String(data?.username || meta.username || suggestedUsername(userId)).trim().toLowerCase();
+    const avatarPath = data?.avatar_path || null;
+    let avatarUrl = '';
+    if (avatarPath) {
+      try { avatarUrl = await signedAvatarUrl(avatarPath); }
+      catch (avatarError) { console.warn('[RuangASN avatar URL]', avatarError); }
+    }
+    if (!currentUser || String(currentUser.id) !== userId) return null;
+    activeProfile = { user_id: userId, full_name: fullName, username, avatar_path: avatarPath, avatar_url: avatarUrl };
+    updateAccountUI();
+    window.dispatchEvent(new CustomEvent('ruangasn:profile-updated', { detail: { ...activeProfile } }));
+    return activeProfile;
+  }
+
+  function setProfileAvatarPreview(url, fallbackName = '') {
+    const target = $('#raProfileAvatarPreview');
+    if (!target) return;
+    target.replaceChildren();
+    if (url) {
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = 'Foto profil';
+      target.appendChild(image);
+    } else {
+      target.textContent = initialsForProfile(fallbackName || activeProfile?.full_name || currentUser?.email);
+    }
+  }
+
+  async function openProfileModal() {
+    if (!currentUser) return;
+    const overlay = $('#raProfileOverlay');
+    if (!overlay) return;
+    overlay.hidden = false;
+    profileMessage('Memuat profil akun…');
+    const saveButton = $('#raProfileSave');
+    if (saveButton) saveButton.disabled = true;
+    try {
+      await loadUserProfile();
+      const profile = activeProfile || {};
+      $('#raProfileFullName').value = profile.full_name || '';
+      $('#raProfileUsername').value = profile.username || suggestedUsername(currentUser.id);
+      setProfileAvatarPreview(profile.avatar_url || '', profile.full_name || currentUser.email);
+      profileMessage('Profil tersinkron dengan akunmu.');
+    } catch (error) {
+      console.error('[RuangASN profile load]', error);
+      const meta = currentUser.user_metadata || {};
+      $('#raProfileFullName').value = String(meta.full_name || meta.name || '');
+      $('#raProfileUsername').value = String(meta.username || suggestedUsername(currentUser.id));
+      setProfileAvatarPreview('', meta.full_name || currentUser.email);
+      profileMessage('Profil cloud belum dapat dimuat. Jalankan SQL pengaturan profil di Supabase, lalu coba lagi.', true);
+    } finally {
+      if (saveButton) saveButton.disabled = false;
+    }
+    pendingAvatarFile = null;
+    if (pendingAvatarPreviewUrl) URL.revokeObjectURL(pendingAvatarPreviewUrl);
+    pendingAvatarPreviewUrl = null;
+    $('#raProfileAvatarFile').value = '';
+    $('#raProfileFullName')?.focus();
+  }
+
+  function closeProfileModal() {
+    const overlay = $('#raProfileOverlay');
+    if (overlay) overlay.hidden = true;
+    if (pendingAvatarPreviewUrl) URL.revokeObjectURL(pendingAvatarPreviewUrl);
+    pendingAvatarPreviewUrl = null;
+    pendingAvatarFile = null;
+  }
+
+  function handleAvatarSelection(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      profileMessage('Format foto harus JPG, PNG, atau WebP.', true);
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      profileMessage('Ukuran foto maksimal 2 MB. Pilih foto yang lebih kecil.', true);
+      event.target.value = '';
+      return;
+    }
+    pendingAvatarFile = file;
+    if (pendingAvatarPreviewUrl) URL.revokeObjectURL(pendingAvatarPreviewUrl);
+    pendingAvatarPreviewUrl = URL.createObjectURL(file);
+    setProfileAvatarPreview(pendingAvatarPreviewUrl, $('#raProfileFullName')?.value);
+    profileMessage('Foto dipilih. Klik Simpan perubahan untuk mengunggahnya.');
+  }
+
+  async function persistProfile({ fullName, username, avatarPath }) {
+    if (!client || !currentUser?.id) throw new Error('Silakan masuk kembali untuk mengubah profil.');
+    const userId = String(currentUser.id);
+    const payload = {
+      user_id: userId,
+      full_name: fullName,
+      username,
+      avatar_path: avatarPath || null,
+      updated_at: new Date().toISOString()
+    };
+    const { data, error } = await client.from(PROFILE_TABLE)
+      .upsert(payload, { onConflict: 'user_id' })
+      .select('user_id, full_name, username, avatar_path, updated_at')
+      .single();
+    if (error) {
+      if (error.code === '23505' || /duplicate key|unique constraint/i.test(error.message || '')) {
+        throw new Error('Username tersebut sudah digunakan. Silakan pilih username lain.');
+      }
+      if (error.code === '42P01' || error.code === 'PGRST205' || /could not find the table|relation .* does not exist/i.test(error.message || '')) {
+        throw new Error('Tabel profil belum tersedia. Jalankan file supabase-profile-setup.sql di SQL Editor Supabase.');
+      }
+      throw error;
+    }
+
+    // Metadata auth menjadi cadangan nama sederhana; tabel profil tetap sumber utama.
+    const { data: authData, error: metadataError } = await client.auth.updateUser({
+      data: { ...(currentUser.user_metadata || {}), full_name: fullName, username }
+    });
+    if (metadataError) console.warn('[RuangASN profile metadata]', metadataError);
+    if (authData?.user) currentUser = authData.user;
+
+    let avatarUrl = '';
+    if (data.avatar_path) avatarUrl = await signedAvatarUrl(data.avatar_path);
+    activeProfile = {
+      user_id: userId,
+      full_name: data.full_name,
+      username: data.username,
+      avatar_path: data.avatar_path || null,
+      avatar_url: avatarUrl
+    };
+    updateAccountUI();
+    window.dispatchEvent(new CustomEvent('ruangasn:profile-updated', { detail: { ...activeProfile } }));
+    return activeProfile;
+  }
+
+  async function saveProfileForm(event) {
+    event.preventDefault();
+    if (profileSaveBusy) return;
+    if (!currentUser || !client) {
+      profileMessage('Sesi akun tidak ditemukan. Silakan login kembali.', true);
+      return;
+    }
+    const fullName = String($('#raProfileFullName')?.value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    const username = String($('#raProfileUsername')?.value || '').trim().toLowerCase();
+    if (fullName.length < 2) {
+      profileMessage('Nama lengkap minimal 2 karakter.', true);
+      $('#raProfileFullName')?.focus();
+      return;
+    }
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+      profileMessage('Username harus 3–20 karakter dan hanya boleh berisi huruf kecil, angka, atau garis bawah (_).', true);
+      $('#raProfileUsername')?.focus();
+      return;
+    }
+
+    profileSaveBusy = true;
+    const saveButton = $('#raProfileSave');
+    if (saveButton) { saveButton.disabled = true; saveButton.textContent = 'Menyimpan…'; }
+    profileMessage('Menyimpan profil dan foto…');
+    let uploadedPath = null;
+    const oldAvatarPath = activeProfile?.avatar_path || null;
+    try {
+      let avatarPath = oldAvatarPath;
+      if (pendingAvatarFile) {
+        const extension = pendingAvatarFile.type === 'image/png' ? 'png' : pendingAvatarFile.type === 'image/webp' ? 'webp' : 'jpg';
+        uploadedPath = `${currentUser.id}/avatar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+        const { error: uploadError } = await client.storage.from(AVATAR_BUCKET).upload(uploadedPath, pendingAvatarFile, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: pendingAvatarFile.type
+        });
+        if (uploadError) {
+          if (/bucket not found|not found/i.test(uploadError.message || '')) {
+            throw new Error('Penyimpanan foto belum disiapkan. Jalankan SQL supabase-profile-setup.sql terlebih dahulu.');
+          }
+          throw uploadError;
+        }
+        avatarPath = uploadedPath;
+      }
+
+      try {
+        await persistProfile({ fullName, username, avatarPath });
+      } catch (error) {
+        if (uploadedPath) await client.storage.from(AVATAR_BUCKET).remove([uploadedPath]).catch(() => {});
+        throw error;
+      }
+
+      if (uploadedPath && oldAvatarPath && oldAvatarPath !== uploadedPath) {
+        const { error: removeError } = await client.storage.from(AVATAR_BUCKET).remove([oldAvatarPath]);
+        if (removeError) console.warn('[RuangASN old avatar cleanup]', removeError);
+      }
+      pendingAvatarFile = null;
+      if (pendingAvatarPreviewUrl) URL.revokeObjectURL(pendingAvatarPreviewUrl);
+      pendingAvatarPreviewUrl = null;
+      $('#raProfileAvatarFile').value = '';
+      setProfileAvatarPreview(activeProfile.avatar_url, activeProfile.full_name);
+      profileMessage('Profil berhasil diperbarui. Nama dan foto akan digunakan pada sertifikat.');
+      notify('Profil RuangASN berhasil disimpan.');
+    } catch (error) {
+      console.error('[RuangASN profile save]', error);
+      profileMessage(friendlyError(error), true);
+    } finally {
+      profileSaveBusy = false;
+      if (saveButton) { saveButton.disabled = false; saveButton.textContent = 'Simpan perubahan'; }
+    }
+  }
+
+  async function saveFullName(name) {
+    const fullName = String(name || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+    if (fullName.length < 2) throw new Error('Nama lengkap minimal 2 karakter.');
+    if (!currentUser || !client) throw new Error('Silakan login untuk menyimpan nama ke profil akun.');
+    const username = activeProfile?.username || suggestedUsername(currentUser.id);
+    const avatarPath = activeProfile?.avatar_path || null;
+    const profile = await persistProfile({ fullName, username, avatarPath });
+    return { savedLocally: false, savedToAccount: true, fullName: profile.full_name };
+  }
+
+  async function getProfileForCertificate() {
+    if (!currentUser) return null;
+    if (!activeProfile) await loadUserProfile();
+    if (!activeProfile) return null;
+    let avatarUrl = activeProfile.avatar_url || '';
+    if (activeProfile.avatar_path) {
+      try { avatarUrl = await signedAvatarUrl(activeProfile.avatar_path); }
+      catch (error) { console.warn('[RuangASN certificate avatar]', error); }
+    }
+    activeProfile = { ...activeProfile, avatar_url: avatarUrl };
+    return { ...activeProfile };
+  }
+
   function updateAccountUI() {
     const button = $('#raAuthOpen');
     const label = $('#raAuthUserLabel');
     if (!button || !label) return;
+    const profileButton = $('#raProfileOpen');
+    const navAvatar = $('#raProfileNavAvatar');
     if (currentUser) {
-      label.textContent = currentUser.email || 'Akun aktif';
+      const displayName = activeProfile?.full_name || currentUser.user_metadata?.full_name || currentUser.email || 'Akun aktif';
+      label.textContent = displayName;
       label.title = currentUser.email || 'Akun aktif';
       button.textContent = 'Keluar';
       button.classList.remove('primary');
+      if (profileButton) profileButton.hidden = false;
+      if (navAvatar) {
+        navAvatar.replaceChildren();
+        if (activeProfile?.avatar_url) {
+          const image = document.createElement('img');
+          image.src = activeProfile.avatar_url;
+          image.alt = '';
+          navAvatar.appendChild(image);
+        } else navAvatar.textContent = initialsForProfile(displayName);
+      }
     } else {
       label.textContent = 'Mode tamu';
       label.title = 'Riwayat hanya tersimpan di perangkat ini';
       button.textContent = 'Masuk';
       button.classList.add('primary');
+      if (profileButton) profileButton.hidden = true;
+      if (navAvatar) navAvatar.textContent = 'U';
     }
   }
+
+  window.RUANGASN_AUTH = {
+    getUser: () => currentUser,
+    getProfile: () => activeProfile ? { ...activeProfile } : null,
+    getFullName: () => String(activeProfile?.full_name || currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || '').trim(),
+    saveFullName,
+    getProfileForCertificate,
+    openProfile: openProfileModal
+  };
 
   async function signOut() {
     if (!client || !currentUser || sessionSignOutBusy) return;
@@ -974,6 +1385,9 @@
       if (session?.user) {
         currentUser = session.user;
         updateAccountUI();
+        if (event === 'USER_UPDATED' || event === 'SIGNED_IN') {
+          loadUserProfile().catch(profileError => console.warn('[RuangASN profile refresh]', profileError));
+        }
       }
     });
 
@@ -1006,6 +1420,7 @@
           console.error('[RuangASN restore]', syncError);
           notify('Login berhasil, tetapi sinkronisasi riwayat cloud gagal dimuat. Coba periksa koneksi internet.', true);
         }
+        try { await loadUserProfile(); } catch (profileError) { console.warn('[RuangASN profile]', profileError); }
         updateAccountUI();
         setAuthChecking(false);
         setAccessRequired(false);
