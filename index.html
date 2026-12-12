@@ -9,14 +9,156 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=utf8-fix-20261210">
-  <style id="ruangasn-auth-gate-first-paint">
-    /* Hide all learning pages until Supabase confirms an authenticated session. */
+  <link rel="stylesheet" href="styles.css?v=public-home-20261212">
+  <style id="ruangasn-public-first-paint">
+    /* Tampilkan hanya shell publik saat status sesi sedang diperiksa. */
+    body.ra-public-booting .app-shell,
+    body.ra-public-guest .app-shell,
     body.ra-auth-required .app-shell { display: none !important; }
+    #raPublicLanding { display: none; }
+    body.ra-public-guest #raPublicLanding { display: block; }
+    body.ra-public-booting #raPublicLanding { display: none; }
+    body.ra-app-user #raPublicLanding { display: none !important; }
+    body.ra-app-user .app-shell { display: flex; }
+    body.ra-public-booting { min-height: 100vh; background: #f4f8fc; }
+    body.ra-public-booting::before {
+      content: 'Memuat RuangASN…'; position: fixed; inset: 0; display: grid; place-items: center;
+      color: #315b7e; font: 700 13px 'DM Sans',sans-serif; letter-spacing: .2px;
+      background: radial-gradient(circle at 50% 35%,#fff 0%,#edf4fa 72%); z-index: 9999;
+    }
+    body.ra-public-guest { min-height: 100vh; background: #f5f9fc; }
     body.ra-auth-required { min-height: 100vh; background: #eef4fa; }
   </style>
 </head>
-<body class="ra-auth-required ra-auth-checking">
+<body class="ra-public-booting">
+  <div id="raPublicLanding" class="ra-public-site">
+    <header class="ra-public-header">
+      <a class="ra-public-brand" href="#raPublicTop" aria-label="RuangASN - Beranda">
+        <span class="ra-public-brand-mark"><img src="assets/logo-ruangasn.webp" alt="Logo RuangASN"></span>
+        <span class="ra-public-brand-copy"><strong>RuangASN</strong><small>CPNS LEARNING HUB</small></span>
+      </a>
+      <nav class="ra-public-nav" aria-label="Navigasi publik">
+        <a class="active" href="#raPublicTop">Beranda</a>
+        <a href="#raPublicMaterials">Materi CPNS</a>
+        <a href="#raPublicHow">Cara belajar</a>
+        <a href="#raPublicFaq">FAQ</a>
+      </nav>
+      <div class="ra-public-actions">
+        <button class="ra-public-login" type="button" data-ra-auth-action="login">Masuk</button>
+        <button class="ra-public-start" type="button" data-ra-auth-action="register">Daftar gratis</button>
+      </div>
+      <details class="ra-public-mobile-menu">
+        <summary aria-label="Buka menu">☰</summary>
+        <div class="ra-public-mobile-panel">
+          <a href="#raPublicTop">Beranda</a>
+          <a href="#raPublicMaterials">Materi CPNS</a>
+          <a href="#raPublicHow">Cara belajar</a>
+          <a href="#raPublicFaq">FAQ</a>
+          <button type="button" data-ra-auth-action="login">Masuk</button>
+          <button type="button" data-ra-auth-action="register">Daftar gratis</button>
+        </div>
+      </details>
+    </header>
+
+    <main id="raPublicTop">
+      <section class="ra-public-hero">
+        <div class="ra-public-hero-inner">
+          <div class="ra-public-hero-copy">
+            <div class="ra-public-kicker"><span></span> PERSIAPAN SELEKSI CPNS</div>
+            <h1>Persiapkan diri.<br>Raih cita-cita menjadi <em>ASN.</em></h1>
+            <p>Pelajari materi SKD, asah kemampuan, dan ukur kesiapanmu melalui latihan terarah serta simulasi tryout CPNS.</p>
+            <div class="ra-public-hero-actions">
+              <button class="ra-public-primary" type="button" data-ra-auth-action="register" data-ra-page="home">Mulai belajar gratis <span>→</span></button>
+              <a class="ra-public-secondary" href="#raPublicMaterials">Lihat materi</a>
+            </div>
+            <div class="ra-public-proof">
+              <span><b>✓</b> Materi TWK, TIU, TKP</span>
+              <span><b>✓</b> Latihan bertingkat</span>
+              <span><b>✓</b> Hasil otomatis</span>
+            </div>
+          </div>
+          <div class="ra-public-hero-visual" aria-label="Ilustrasi aparatur sipil negara">
+            <div class="ra-public-visual-halo"></div>
+            <div class="ra-public-ring ra-public-ring-one"></div>
+            <div class="ra-public-ring ra-public-ring-two"></div>
+            <div class="ra-public-visual-stage">
+              <img class="ra-public-pns-image" src="assets/hero-pns-kopri.webp" alt="Tiga profesional mengenakan batik KORPRI">
+            </div>
+            <div class="ra-public-float ra-public-float-score"><small>SIMULASI SKD</small><strong>450<span>/550</span></strong><div class="ra-public-score-bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <div class="ra-public-float ra-public-float-progress"><span class="ra-public-progress-icon">✓</span><div><strong>Belajar terarah</strong><small>Selangkah demi selangkah</small></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ra-public-section ra-public-stats" aria-label="Ringkasan fitur RuangASN">
+        <div><strong>1.100</strong><span>Bank soal latihan</span></div>
+        <div><strong>110</strong><span>Soal simulasi SKD</span></div>
+        <div><strong>100 menit</strong><span>Durasi tryout standar</span></div>
+        <div><strong>550</strong><span>Skor maksimal</span></div>
+      </section>
+
+      <section class="ra-public-section" id="raPublicMaterials">
+        <div class="ra-public-section-heading">
+          <div><div class="ra-public-eyebrow">KENALI MATERI SELEKSI</div><h2>Mulai dari tiga bagian utama SKD</h2><p>Kenali ruang lingkup materi sebelum masuk ke pembelajaran lengkap.</p></div>
+          <button class="ra-public-text-link" type="button" data-ra-auth-action="register" data-ra-page="materi">Buka materi lengkap <span>→</span></button>
+        </div>
+        <div class="ra-public-material-grid">
+          <article class="ra-public-material-card">
+            <div class="ra-public-material-top"><span class="ra-public-code twk">TWK</span><span class="ra-public-tag">Wawasan kebangsaan</span></div>
+            <h3>Perkuat dasar kebangsaan</h3>
+            <p>Mengenali nilai Pancasila, konstitusi, nasionalisme, integritas, dan semangat persatuan.</p>
+            <ul><li>Pancasila dan UUD 1945</li><li>NKRI dan Bhinneka Tunggal Ika</li><li>Nasionalisme dan bela negara</li></ul>
+            <button type="button" class="ra-public-card-link" data-ra-auth-action="register" data-ra-page="materi">Pelajari seluruh TWK <span>→</span></button>
+          </article>
+          <article class="ra-public-material-card">
+            <div class="ra-public-material-top"><span class="ra-public-code tiu">TIU</span><span class="ra-public-tag">Kemampuan berpikir</span></div>
+            <h3>Latih logika dan numerik</h3>
+            <p>Mengembangkan kemampuan verbal, berhitung, penalaran analitis, dan membaca pola.</p>
+            <ul><li>Analogi dan silogisme</li><li>Numerik dan aritmetika</li><li>Penalaran figural</li></ul>
+            <button type="button" class="ra-public-card-link" data-ra-auth-action="register" data-ra-page="materi">Pelajari seluruh TIU <span>→</span></button>
+          </article>
+          <article class="ra-public-material-card">
+            <div class="ra-public-material-top"><span class="ra-public-code tkp">TKP</span><span class="ra-public-tag">Karakteristik pribadi</span></div>
+            <h3>Asah keputusan kerja</h3>
+            <p>Memahami respons situasional terkait pelayanan publik, profesionalisme, dan kerja sama.</p>
+            <ul><li>Pelayanan publik</li><li>Jejaring kerja dan sosial budaya</li><li>Integritas dan profesionalisme</li></ul>
+            <button type="button" class="ra-public-card-link" data-ra-auth-action="register" data-ra-page="materi">Pelajari seluruh TKP <span>→</span></button>
+          </article>
+        </div>
+        <div class="ra-public-preview-note"><span class="ra-public-lock">⌑</span><div><strong>Ini baru pengantar materi.</strong><p>Ringkasan lengkap, strategi menjawab, contoh soal, dan pembahasan tersedia setelah kamu masuk atau membuat akun gratis.</p></div><button type="button" data-ra-auth-action="register" data-ra-page="materi">Buka akses belajar <span>→</span></button></div>
+      </section>
+
+      <section class="ra-public-section ra-public-how" id="raPublicHow">
+        <div class="ra-public-section-heading centered"><div><div class="ra-public-eyebrow">BELAJAR LEBIH TERSTRUKTUR</div><h2>Persiapan CPNS dalam satu ruang belajar</h2><p>Kenali fitur utama yang bisa kamu gunakan setelah memiliki akun RuangASN.</p></div></div>
+        <div class="ra-public-feature-grid">
+          <article><span class="ra-public-feature-icon">▤</span><h3>Materi terarah</h3><p>Pelajari konsep, topik, dan strategi untuk TWK, TIU, dan TKP.</p></article>
+          <article><span class="ra-public-feature-icon">✎</span><h3>Latihan bertingkat</h3><p>Pilih kelompok tes, kesulitan, jumlah soal, dan durasi latihan.</p></article>
+          <article><span class="ra-public-feature-icon">◷</span><h3>Simulasi tryout</h3><p>Kerjakan 110 soal dengan timer, navigasi, dan penilaian otomatis.</p></article>
+          <article><span class="ra-public-feature-icon">↗</span><h3>Evaluasi progres</h3><p>Pantau riwayat, perkembangan skor, dan hasil latihan dari akunmu.</p></article>
+        </div>
+      </section>
+
+      <section class="ra-public-section">
+        <div class="ra-public-join-card">
+          <div><div class="ra-public-eyebrow">AKUN GRATIS RUANGASN</div><h2>Siap belajar lebih serius?</h2><p>Buat akun gratis untuk membuka materi lengkap, latihan soal, tryout, peta belajar, riwayat, dan sertifikat simulasi.</p></div>
+          <button class="ra-public-primary" type="button" data-ra-auth-action="register" data-ra-page="home">Daftar gratis sekarang <span>→</span></button>
+        </div>
+      </section>
+
+      <section class="ra-public-section ra-public-faq" id="raPublicFaq">
+        <div class="ra-public-section-heading"><div><div class="ra-public-eyebrow">PERTANYAAN UMUM</div><h2>Yang sering ditanyakan</h2></div></div>
+        <div class="ra-public-faq-list">
+          <details><summary>Apakah RuangASN bisa digunakan gratis?</summary><p>Ya. Pendaftaran akun RuangASN gratis. Akun digunakan untuk membuka fitur belajar dan menyimpan progres serta riwayat.</p></details>
+          <details><summary>Apa saja materi yang tersedia?</summary><p>RuangASN menyediakan materi TWK, TIU, dan TKP, termasuk topik, strategi menjawab, latihan, serta pembahasan.</p></details>
+          <details><summary>Apakah hasil tryout merupakan hasil resmi BKN?</summary><p>Tidak. RuangASN adalah platform latihan mandiri. Skor simulasi bukan sertifikat kelulusan atau hasil seleksi resmi BKN.</p></details>
+          <details><summary>Apakah riwayat belajar bisa dibuka dari perangkat lain?</summary><p>Ya. Masuk menggunakan akun yang sama agar progres dan riwayat tersinkronisasi melalui akun RuangASN.</p></details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="ra-public-footer"><a class="ra-public-brand" href="#raPublicTop"><span class="ra-public-brand-mark"><img src="assets/logo-ruangasn.webp" alt="Logo RuangASN"></span><span class="ra-public-brand-copy"><strong>RuangASN</strong><small>CPNS LEARNING HUB</small></span></a><span>© 2026 RuangASN · Belajar terarah, berlatih konsisten.</span><a href="https://jdih.menpan.go.id/dokumen-hukum/keputusan-menteri-pendayagunaan-aparatur-negara-dan-reformasi-birokrasi-nomor-674-tahun-2026-tentang-2140" target="_blank" rel="noopener">Referensi aturan 2026 ↗</a></footer>
+  </div>
+
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="#home" aria-label="RuangASN beranda" style="display:block;width:100%;max-width:100%;min-width:0;height:100px;flex:0 0 100px;padding:0 7px 22px;margin:0;overflow:hidden;box-sizing:border-box;">
@@ -162,11 +304,11 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="questions.js?v=utf8-fix-20261210"></script>
-  <script src="app.js?v=utf8-fix-20261210"></script>
+  <script src="questions.js?v=public-home-20261212"></script>
+  <script src="app.js?v=public-home-20261212"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-config.js?v=utf8-fix-20261210"></script>
-    <script src="auth.js?v=utf8-fix-20261210"></script>
+    <script src="supabase-config.js?v=public-home-20261212"></script>
+    <script src="auth.js?v=public-home-20261212"></script>
 </body>
 </html>
 

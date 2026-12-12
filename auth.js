@@ -40,6 +40,7 @@
   let pendingAvatarFile = null;
   let pendingAvatarPreviewUrl = null;
   let profileSaveBusy = false;
+  let pendingProtectedPage = null;
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const safeParse = (raw, fallback = {}) => {
@@ -294,6 +295,15 @@
       document.body.appendChild(profileOverlay);
     }
 
+    document.addEventListener('click', event => {
+      const trigger = event.target.closest('[data-ra-auth-action]');
+      if (!trigger) return;
+      event.preventDefault();
+      pendingProtectedPage = trigger.dataset.raPage || 'home';
+      authMode = trigger.dataset.raAuthAction === 'register' ? 'register' : 'login';
+      openModal();
+    });
+
     bindPasswordToggle('raAuthTogglePassword', 'raAuthPassword');
     bindPasswordToggle('raAuthToggleConfirmPassword', 'raAuthConfirmPassword');
 
@@ -367,25 +377,54 @@
     overlay.hidden = true;
   }
 
-  function setAccessRequired(required, message = '') {
+  function showPublicLanding() {
+    document.body.classList.remove('ra-public-booting', 'ra-app-user', 'ra-auth-required', 'ra-auth-checking');
+    document.body.classList.add('ra-public-guest');
     const overlay = $('#raAuthOverlay');
+    if (overlay && authMode !== 'recovery') {
+      overlay.hidden = true;
+      overlay.classList.remove('ra-auth-gate', 'ra-auth-checking');
+    }
+  }
+
+  function showPrivateApp() {
+    document.body.classList.remove('ra-public-booting', 'ra-public-guest', 'ra-auth-required', 'ra-auth-checking');
+    document.body.classList.add('ra-app-user');
+    const overlay = $('#raAuthOverlay');
+    if (overlay) {
+      overlay.hidden = true;
+      overlay.classList.remove('ra-auth-gate', 'ra-auth-checking');
+    }
+  }
+
+  function continueToRequestedPage() {
+    const page = pendingProtectedPage;
+    pendingProtectedPage = null;
+    if (!page || page === 'home') return;
+    window.setTimeout(() => {
+      const navButton = document.querySelector(`.nav-item[data-page="${page}"]`);
+      if (navButton) navButton.click();
+    }, 80);
+  }
+
+  function setAccessRequired(required, message = '') {
     if (required) {
-      document.body.classList.add('ra-auth-required');
-      if (overlay) {
-        overlay.classList.add('ra-auth-gate');
-        overlay.hidden = false;
+      if (authMode === 'recovery') {
+        document.body.classList.remove('ra-public-booting', 'ra-public-guest', 'ra-app-user', 'ra-auth-checking');
+        document.body.classList.add('ra-auth-required');
+        const overlay = $('#raAuthOverlay');
+        if (overlay) {
+          overlay.classList.add('ra-auth-gate');
+          overlay.hidden = false;
+        }
+        const closeButton = $('#raAuthClose');
+        if (closeButton) closeButton.hidden = true;
+        if (message) setMessage(message);
+      } else {
+        showPublicLanding();
       }
-      const closeButton = $('#raAuthClose');
-      if (closeButton) closeButton.hidden = true;
-      if (message) setMessage(message);
     } else {
-      document.body.classList.remove('ra-auth-required');
-      if (overlay) {
-        overlay.classList.remove('ra-auth-gate');
-        overlay.hidden = true;
-      }
-      const closeButton = $('#raAuthClose');
-      if (closeButton) closeButton.hidden = false;
+      showPrivateApp();
     }
   }
 
@@ -517,6 +556,7 @@
         setAuthChecking(false);
         setAccessRequired(false);
         closeModal();
+        continueToRequestedPage();
         notify('Kata sandi berhasil diperbarui. Kamu dapat melanjutkan belajar.');
         return;
       }
@@ -549,6 +589,7 @@
           setAuthChecking(false);
           setAccessRequired(false);
           closeModal();
+          continueToRequestedPage();
           notify('Akun berhasil dibuat. Selamat datang di RuangASN.');
         } else {
           setMessage('Pendaftaran berhasil. Buka email untuk verifikasi akun. Setelah verifikasi, kembali ke sini dan masuk untuk membuka RuangASN.');
@@ -571,6 +612,7 @@
         setAuthChecking(false);
         setAccessRequired(false);
         closeModal();
+        continueToRequestedPage();
         notify('Berhasil masuk. Selamat belajar di RuangASN.');
       }
     } catch (error) {
@@ -1329,14 +1371,13 @@
     buildUI();
     updateAccountUI();
     setAuthChecking(true);
-    setAccessRequired(true, 'Memeriksa sesi akun…');
     installActivityTracking();
 
     if (!configured) {
       console.warn('[RuangASN] Supabase belum dikonfigurasi. Isi supabase-config.js untuk mengaktifkan login.');
       setAuthChecking(false);
-      openModal();
-      setMessage('Login wajib belum dapat digunakan karena konfigurasi Supabase belum lengkap. Hubungi pengelola.', true);
+      showPublicLanding();
+      setMessage('Layanan akun belum siap. Hubungi pengelola RuangASN.', true);
       $('#raAuthSubmit').disabled = true;
       $('#raAuthToggle').disabled = true;
       return;
@@ -1344,8 +1385,8 @@
     if (!window.supabase?.createClient) {
       console.error('[RuangASN] Supabase JS belum termuat.');
       setAuthChecking(false);
-      openModal();
-      setMessage('Layanan autentikasi gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.', true);
+      showPublicLanding();
+      notify('Layanan akun gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.', true);
       $('#raAuthSubmit').disabled = true;
       $('#raAuthToggle').disabled = true;
       return;
@@ -1395,8 +1436,8 @@
     if (error) {
       console.error('[RuangASN auth]', error);
       setAuthChecking(false);
-      openModal();
-      setMessage('Tidak dapat memeriksa sesi akun. Periksa koneksi, lalu coba muat ulang halaman.', true);
+      showPublicLanding();
+      notify('Tidak dapat memeriksa sesi akun. Periksa koneksi, lalu muat ulang halaman.', true);
       return;
     }
 
@@ -1406,10 +1447,10 @@
       if (priorActivity && Date.now() - priorActivity >= IDLE_TIMEOUT_MS && !(authMode === 'recovery' || recoveryFromUrl)) {
         setAuthChecking(false);
         await expireIdleSession();
-        openModal();
       } else if (authMode === 'recovery' || recoveryFromUrl) {
         authMode = 'recovery';
         setAuthChecking(false);
+        setAccessRequired(true, 'Tautan pemulihan diterima. Silakan buat kata sandi baru.');
         openModal();
         setMessage('Buat kata sandi baru, lalu konfirmasikan pada kolom berikutnya.');
       } else {
@@ -1432,8 +1473,7 @@
       stopSessionMonitors();
       updateAccountUI();
       setAuthChecking(false);
-      openModal();
-      setMessage('Masuk atau buat akun gratis untuk membuka seluruh halaman dan fitur RuangASN.');
+      showPublicLanding();
     }
     updateAccountUI();
   }
